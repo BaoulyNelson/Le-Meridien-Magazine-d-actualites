@@ -1,0 +1,251 @@
+"""Tests d'authentification : cookies httpOnly JWT, CSRF, verrouillage, rotation refresh et reset."""
+from django.conf import settings
+from django.utils.module_loading import import_string
+
+from apps.accounts.models import EmailVerificationToken, PasswordResetToken, UserRole
+
+
+def test_register_verify_and_cookie_login(csrf_client, strong_password):
+    csrf_client.get("/api/v1/auth/csrf/")
+    csrf_tok = csrf_client.cookies["csrftoken"].value
+
+    res = csrf_client.post(
+        "/api/v1/auth/register/",
+        {"email": "nouveau@lemeridien.demo", "full_name": "Jean Lecteur", "password": strong_password},
+        format="json",
+        HTTP_X_CSRFTOKEN=csrf_tok,
+    )
+    assert res.status_code == 201
+    assert settings.JWT_ACCESS_COOKIE_NAME in res.cookies
+    assert res.cookies[settings.JWT_ACCESS_COOKIE_NAME]["httponly"]
+    assert res.data["user"]["role"] == UserRole.LECTEUR
+
+    verif = EmailVerificationToken.objects.first()
+    res_verif = csrf_client.post(
+        "/api/v1/auth/verify-email/",
+        {"token": verif.token},
+        format="json",
+        HTTP_X_CSRFTOKEN=csrf_client.cookies["csrftoken"].value,
+    )
+    assert res_verif.status_code == 200
+
+
+def test_csrf_required_on_cookie_authenticated_mutation(csrf_client, user_factory, strong_password):
+    user = user_factory("lecteur@lemeridien.demo", UserRole.LECTEUR)
+    csrf_client.get("/api/v1/auth/csrf/")
+    csrf_client.post(
+        "/api/v1/auth/login/",
+        {"email": user.email, "password": strong_password},
+        format="json",
+        HTTP_X_CSRFTOKEN=csrf_client.cookies["csrftoken"].value,
+    )
+    # Sans en-tête X-CSRFToken, une requête PATCH authentifiée par cookie doit être refusée (403)
+    res = csrf_client.patch("/api/v1/auth/me/", {"full_name": "Hack"}, format="json")
+    assert res.status_code == 403
+
+
+def test_account_lockout_after_five_failed_attempts(csrf_client, user_factory, strong_password):
+    user = user_factory("lock@lemeridien.demo", UserRole.LECTEUR)
+    csrf_client.get("/api/v1/auth/csrf/")
+    csrf_tok = csrf_client.cookies["csrftoken"].value
+
+    for _ in range(5):
+        res = csrf_client.post(
+            "/api/v1/auth/login/",
+            {"email": user.email, "password": "MauvaisMotDePasse!99"},
+            format="json",
+            HTTP_X_CSRFTOKEN=csrf_tok,
+        )
+        assert res.status_code == 401
+
+    locked_res = csrf_client.post(
+        "/api/v1/auth/login/",
+        {"email": user.email, "password": strong_password},
+        format="json",
+        HTTP_X_CSRFTOKEN=csrf_tok,
+    )
+    assert locked_res.status_code == 423
+    assert locked_res.data["error"]["code"] == "compte_verrouille"
+
+
+def test_refresh_rotation_blacklists_previous_token(csrf_client, user_factory, login_as):
+    user = user_factory("rot@lemeridien.demo", UserRole.LECTEUR)
+    login_as(user)
+    old_refresh = csrf_client.cookies[settings.JWT_REFRESH_COOKIE_NAME].value
+
+    res = csrf_client.post("/api/v1/auth/refresh/", format="json")
+    assert res.status_code == 200
+    new_refresh = res.cookies[settings.JWT_REFRESH_COOKIE_NAME].value
+    assert new_refresh != old_refresh
+
+    # Réutilisation de l'ancien jeton refresh : doit échouer car révoqué
+    csrf_client.cookies[settings.JWT_REFRESH_COOKIE_NAME] = old_refresh
+    reuse = csrf_client.post("/api/v1/auth/refresh/", format="json")
+    assert reuse.status_code == 401
+
+
+def test_password_reset_flow(csrf_client, user_factory, strong_password):
+    user = user_factory("reset@lemeridien.demo", UserRole.LECTEUR)
+    csrf_client.get("/api/v1/auth/csrf/")
+    csrf_tok = csrf_client.cookies["csrftoken"].value
+
+    req = csrf_client.post(
+        "/api/v1/auth/password-reset/",
+        {"email": user.email},
+        format="json",
+        HTTP_X_CSRFTOKEN=csrf_tok,
+    )
+    assert req.status_code == 200
+    tok = PasswordResetToken.objects.get(user=user)
+    new_pwd = f"{strong_password}-New"
+    conf = csrf_client.post(
+        "/api/v1/auth/password-reset/confirm/",
+        {"token": tok.token, "new_password": new_pwd},
+        format="json",
+        HTTP_X_CSRFTOKEN=csrf_tok,
+    )
+    assert conf.status_code == 200
+    login = csrf_client.post(
+        "/api/v1/auth/login/",
+        {"email": user.email, "password": new_pwd},
+        format="json",
+        HTTP_X_CSRFTOKEN=csrf_tok,
+    )
+    assert login.status_code == 200
+
+
+def test_weak_password_rejected_on_register_and_reset(csrf_client, user_factory):
+    csrf_client.get("/api/v1/auth/csrf/")
+    csrf_tok = csrf_client.cookies["csrftoken"].value
+
+    # Trop court / sans majuscule / sans spécial
+    res_reg = csrf_client.post(
+        "/api/v1/auth/register/",
+        {"email": "faible@lemeridien.demo", "full_name": "Claire Test", "password": "motdepasse123"},
+        format="json",
+        HTTP_X_CSRFTOKEN=csrf_tok,
+    )
+    assert res_reg.status_code == 400
+    assert "password" in res_reg.data["error"]["details"]
+
+    # Similaire au nom / courriel
+    res_sim = csrf_client.post(
+        "/api/v1/auth/register/",
+        {"email": "julien.morel@lemeridien.demo", "full_name": "Julien Morel", "password": "JulienMorel!2026"},
+        format="json",
+        HTTP_X_CSRFTOKEN=csrf_tok,
+    )
+    assert res_sim.status_code == 400
+
+    # Rejet sur réinitialisation
+    user = user_factory("resetweak@lemeridien.demo", UserRole.LECTEUR)
+    tok = PasswordResetToken.issue_for(user)
+    res_reset = csrf_client.post(
+        "/api/v1/auth/password-reset/confirm/",
+        {"token": tok.token, "new_password": "Password1234"},
+        format="json",
+        HTTP_X_CSRFTOKEN=csrf_tok,
+    )
+    assert res_reset.status_code == 400
+    assert "new_password" in res_reset.data["error"]["details"]
+
+    # 7 caractères refusés malgré complexité, 8 caractères complexes acceptés
+    res_seven = csrf_client.post(
+        "/api/v1/auth/register/",
+        {"email": "sept@lemeridien.demo", "full_name": "Lucie Test", "password": "K7!mP2x"},
+        format="json",
+        HTTP_X_CSRFTOKEN=csrf_tok,
+    )
+    assert res_seven.status_code == 400
+
+    res_eight = csrf_client.post(
+        "/api/v1/auth/register/",
+        {"email": "huit@lemeridien.demo", "full_name": "Lucie Test", "password": "K7!mP2xQ"},
+        format="json",
+        HTTP_X_CSRFTOKEN=csrf_tok,
+    )
+    assert res_eight.status_code == 201
+
+
+def test_change_password_and_cms_user_creation(csrf_client, user_factory, login_as, strong_password):
+    reader = user_factory("lecteur.pwd@lemeridien.demo", UserRole.LECTEUR, "Marc Lecteur")
+    login_as(reader)
+
+    # Mot de passe actuel erroné refusé
+    bad_cur = csrf_client.post(
+        "/api/v1/auth/change-password/",
+        {"current_password": "FauxMotDePasse!999", "new_password": f"{strong_password}Z1!"},
+        format="json",
+    )
+    assert bad_cur.status_code == 400
+
+    # Nouveau mot de passe faible refusé
+    weak_new = csrf_client.post(
+        "/api/v1/auth/change-password/",
+        {"current_password": strong_password, "new_password": "tropfaible"},
+        format="json",
+    )
+    assert weak_new.status_code == 400
+
+    # Nouveau mot de passe fort accepté
+    next_pwd = f"Nouveau!{strong_password}8"
+    ok_res = csrf_client.post(
+        "/api/v1/auth/change-password/",
+        {"current_password": strong_password, "new_password": next_pwd},
+        format="json",
+    )
+    assert ok_res.status_code == 200
+
+    # Création utilisateur CMS par administrateur vs rédacteur en chef
+    chief = user_factory("chef.users@lemeridien.demo", UserRole.REDACTEUR_EN_CHEF, "Chef Rédaction")
+    login_as(chief)
+    denied_admin = csrf_client.post(
+        "/api/v1/cms/users/",
+        {
+            "email": "admin.non@lemeridien.demo",
+            "full_name": "Tentative Admin",
+            "role": UserRole.ADMINISTRATEUR,
+            "password": next_pwd,
+        },
+        format="json",
+    )
+    assert denied_admin.status_code == 403
+
+    admin = user_factory("admin.users@lemeridien.demo", UserRole.ADMINISTRATEUR, "Admin Rédaction")
+    login_as(admin)
+    weak_cms = csrf_client.post(
+        "/api/v1/cms/users/",
+        {
+            "email": "journaliste.faible@lemeridien.demo",
+            "full_name": "Journaliste Faible",
+            "role": UserRole.JOURNALISTE,
+            "password": "password1234",
+        },
+        format="json",
+    )
+    assert weak_cms.status_code == 400
+
+    ok_cms = csrf_client.post(
+        "/api/v1/cms/users/",
+        {
+            "email": "journaliste.fort@lemeridien.demo",
+            "full_name": "Journaliste Fort",
+            "role": UserRole.JOURNALISTE,
+            "password": next_pwd,
+        },
+        format="json",
+    )
+    assert ok_cms.status_code == 201
+    assert ok_cms.data["role"] == UserRole.JOURNALISTE
+
+
+def test_base_password_hashers_are_importable_in_django5():
+    from config.settings import base as base_settings
+
+    assert len(base_settings.PASSWORD_HASHERS) >= 2
+    assert base_settings.PASSWORD_HASHERS[0].endswith("Argon2PasswordHasher")
+    for dotted_path in base_settings.PASSWORD_HASHERS:
+        hasher_cls = import_string(dotted_path)
+        hasher = hasher_cls()
+        encoded = hasher.encode("K7!mP2xQ", hasher.salt())
+        assert hasher.verify("K7!mP2xQ", encoded)

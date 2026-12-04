@@ -1,0 +1,115 @@
+/* Utilitaires de formatage en français, calcul SEO et export */
+
+export function formatRelativeTime(isoDate: string): string {
+  const now = Date.now();
+  const then = new Date(isoDate).getTime();
+  const diffMin = Math.max(1, Math.floor((now - then) / 60000));
+  if (diffMin < 60) {
+    return `il y a ${diffMin} min`;
+  }
+  const diffHours = Math.floor(diffMin / 60);
+  if (diffHours < 24) {
+    return `il y a ${diffHours} h`;
+  }
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays === 1) {
+    return 'hier';
+  }
+  if (diffDays < 7) {
+    return `il y a ${diffDays} j`;
+  }
+  return formatFrenchDate(isoDate);
+}
+
+export function formatFrenchDate(isoDate: string, includeTime = false): string {
+  const date = new Date(isoDate);
+  if (Number.isNaN(date.getTime())) return isoDate;
+  const formatted = new Intl.DateTimeFormat('fr-FR', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(date);
+  if (!includeTime) return formatted;
+  const time = new Intl.DateTimeFormat('fr-FR', {
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(date);
+  return `${formatted} à ${time}`;
+}
+
+export function formatTodayHeader(): string {
+  return new Intl.DateTimeFormat('fr-FR', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(new Date());
+}
+
+export function slugifyFrench(input: string): string {
+  return input
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+export function formatNumberFr(value: number): string {
+  return new Intl.NumberFormat('fr-FR').format(value);
+}
+
+export function computeReadabilityScore(
+  title: string,
+  deck: string,
+  seoTitle: string,
+  seoDesc: string,
+  keyword: string,
+  wordCount: number
+): { score: number; hints: string[] } {
+  let score = 40;
+  const hints: string[] = [];
+
+  if (title.length >= 30 && title.length <= 75) {
+    score += 15;
+  } else {
+    hints.push('Visez un titre entre 30 et 75 caractères.');
+  }
+
+  if (deck.length >= 80 && deck.length <= 220) {
+    score += 15;
+  } else {
+    hints.push('Un chapô de 80 à 220 caractères améliore l’accroche.');
+  }
+
+  if (seoDesc.length >= 110 && seoDesc.length <= 165) {
+    score += 10;
+  } else {
+    hints.push('La méta-description optimale se situe entre 110 et 165 caractères.');
+  }
+
+  if (keyword.trim().length > 2) {
+    const kw = keyword.trim().toLowerCase();
+    if (title.toLowerCase().includes(kw) || seoTitle.toLowerCase().includes(kw)) {
+      score += 10;
+    } else {
+      hints.push('Intégrez le mot-clé principal dans le titre SEO.');
+    }
+  } else {
+    hints.push('Définissez un mot-clé principal pour l’indexation.');
+  }
+
+  if (wordCount >= 250) {
+    score += 10;
+  } else {
+    hints.push('Ajoutez davantage de matière rédactionnelle (minimum recommandé : 250 mots).');
+  }
+
+  return { score: Math.min(100, score), hints };
+}
+
+export function formatDurationSeconds(seconds: number): string {
+  const m = Math.floor(seconds / 60);
+  const s = Math.floor(seconds % 60);
+  return `${m}:${s.toString().padStart(2, '0')}`;
+}

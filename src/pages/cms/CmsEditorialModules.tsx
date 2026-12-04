@@ -1,0 +1,1440 @@
+/* Modules CMS 1 à 5 : Tableau de bord, Liste d'articles, Éditeur professionnel (ETag/409), Workflow et Planning */
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  AlertCircle,
+  Calendar,
+  Check,
+  CheckSquare,
+  Eye,
+  Monitor,
+  Plus,
+  RefreshCw,
+  Save,
+  Send,
+  Smartphone,
+  Trash2,
+} from 'lucide-react';
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { ApiError } from '../../api/client';
+import { EditorialImage } from '../../components/common/EditorialImage';
+import { useEditorial } from '../../context/EditorialContext';
+import { fetchCmsArticleById } from '../../hooks/useEditorialApi';
+import { FR_TEXTS } from '../../i18n/fr';
+import {
+  Article,
+  ArticleBadge,
+  ArticleStatus,
+  CategorySlug,
+  ContentBlock,
+} from '../../types/editorial';
+import {
+  computeReadabilityScore,
+  formatFrenchDate,
+  formatNumberFr,
+  formatRelativeTime,
+  slugifyFrench,
+} from '../../utils/formatters';
+
+/* 1. TABLEAU DE BORD ÉDITORIAL */
+export const CmsDashboardModule: React.FC<{
+  onOpenEditor: (articleId?: string) => void;
+  onNavigateModule: (mod: string) => void;
+}> = ({ onOpenEditor, onNavigateModule }) => {
+  const { articles, tasks, toggleTask, comments, journalists, cmsAnalytics, permissions } = useEditorial();
+
+  const publishedCount = articles.filter((a) => a.status === 'publie').length;
+  const reviewCount = articles.filter((a) => a.status === 'relecture').length;
+  const draftCount = articles.filter((a) => a.status === 'brouillon').length;
+  const scheduledCount = articles.filter((a) => a.status === 'programme').length;
+  const flaggedComments = comments.filter(
+    (c) => c.status === 'en_attente' || c.status === 'signale'
+  ).length;
+
+  const series = useMemo(
+    () =>
+      (cmsAnalytics?.dailySeries || []).map((point) => ({
+        date: point.date.slice(5),
+        visiteurs: point.visitors,
+        pagesVues: point.pageViews,
+      })),
+    [cmsAnalytics]
+  );
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="font-editorial text-3xl font-bold">Tableau de bord éditorial</h1>
+          <p className="text-sm text-[#57534E] dark:text-[#9CA3AF]">
+            Vue d’ensemble de la rédaction, flux de production et alertes en temps réel.
+          </p>
+        </div>
+        {permissions.canWrite && (
+          <button
+            type="button"
+            onClick={() => onOpenEditor()}
+            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold bg-[#102A43] text-white hover:bg-[#163A5F]"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Nouvel article</span>
+          </button>
+        )}
+      </div>
+
+      {/* KPIs tabulaires */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {[
+          { label: 'Articles publiés', value: publishedCount, sub: 'En ligne aujourd’hui' },
+          { label: 'En attente de relecture', value: reviewCount, sub: 'Desk & secrétariat' },
+          { label: 'Brouillons actifs', value: draftCount, sub: 'En cours de rédaction' },
+          { label: 'Commentaires à modérer', value: flaggedComments, sub: `${scheduledCount} programmé(s)` },
+        ].map((kpi) => (
+          <div
+            key={kpi.label}
+            className="p-4 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36]"
+          >
+            <p className="text-xs text-[#57534E] dark:text-[#9CA3AF]">{kpi.label}</p>
+            <p className="font-editorial text-3xl font-bold mt-1 tabular-nums">{kpi.value}</p>
+            <p className="text-[11px] text-[#57534E] dark:text-[#9CA3AF] mt-1">{kpi.sub}</p>
+          </div>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Courbe d'audience serveur */}
+        <div className="lg:col-span-7 p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36]">
+          <h2 className="font-editorial text-xl font-bold mb-1">Audience éditoriale récente</h2>
+          <p className="text-xs text-[#57534E] dark:text-[#9CA3AF] mb-4">
+            Pages vues enregistrées par journée
+          </p>
+          {series.length === 0 ? (
+            <div className="h-56 flex items-center justify-center text-xs text-[#57534E]">
+              Aucune statistique journalière disponible pour votre rôle ou période.
+            </div>
+          ) : (
+            <div className="h-56 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={series}>
+                  <CartesianGrid strokeDasharray="3 3" opacity={0.25} />
+                  <XAxis dataKey="date" tick={{ fontSize: 12 }} />
+                  <YAxis tick={{ fontSize: 12 }} width={45} />
+                  <Tooltip />
+                  <Area
+                    type="monotone"
+                    dataKey="pagesVues"
+                    name="Pages vues"
+                    stroke="#102A43"
+                    fill="#102A43"
+                    fillOpacity={0.15}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </div>
+
+        {/* Tâches de l'équipe & Alertes */}
+        <div className="lg:col-span-5 space-y-4">
+          <div className="p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36]">
+            <h2 className="font-editorial text-xl font-bold mb-3 flex items-center gap-2">
+              <CheckSquare className="w-4 h-4" />
+              <span>Tâches de la rédaction</span>
+            </h2>
+            <div className="divide-y divide-[#E2DDD3] dark:divide-[#262C36]">
+              {tasks.map((t) => {
+                const assignee = journalists.find((j) => j.id === t.assigneeId);
+                return (
+                  <label key={t.id} className="py-2.5 flex items-start gap-2.5 cursor-pointer text-sm">
+                    <input
+                      type="checkbox"
+                      checked={t.done}
+                      onChange={() => void toggleTask(t.id)}
+                      className="mt-1"
+                    />
+                    <div className="flex-1 min-w-0">
+                      <p className={t.done ? 'line-through text-[#57534E]' : 'font-medium'}>
+                        {t.title}
+                      </p>
+                      <p className="text-xs text-[#57534E]">
+                        {assignee?.name || 'Rédaction'} · {t.dueDate}
+                      </p>
+                    </div>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="p-4 bg-[#EFECE5] dark:bg-[#1B2028] border border-[#D6CEBE] dark:border-[#2C333F] space-y-2 text-xs">
+            <div className="flex items-center gap-2 font-semibold text-[#B91C1C] dark:text-red-400">
+              <AlertCircle className="w-4 h-4" />
+              <span>Alertes de production</span>
+            </div>
+            <p>
+              {reviewCount} article(s) attendent une validation dans le{' '}
+              <button
+                type="button"
+                onClick={() => onNavigateModule('workflow')}
+                className="underline font-semibold"
+              >
+                Workflow éditorial
+              </button>
+              .
+            </p>
+            <p>
+              {flaggedComments} commentaire(s) à examiner dans la{' '}
+              <button
+                type="button"
+                onClick={() => onNavigateModule('comments')}
+                className="underline font-semibold"
+              >
+                file de modération
+              </button>
+              .
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/* 2. LISTE FILTRABLE DES ARTICLES + ACTIONS GROUPÉES */
+export const CmsArticlesListModule: React.FC<{
+  onOpenEditor: (articleId?: string) => void;
+}> = ({ onOpenEditor }) => {
+  const {
+    articles,
+    categories,
+    journalists,
+    permissions,
+    changeArticleStatus,
+    deleteArticle,
+  } = useEditorial();
+  const [statusFilter, setStatusFilter] = useState<string>('tous');
+  const [catFilter, setCatFilter] = useState<string>('toutes');
+  const [authorFilter, setAuthorFilter] = useState<string>('tous');
+  const [q, setQ] = useState('');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+
+  const filtered = useMemo(() => {
+    return articles.filter((a) => {
+      const mStatus = statusFilter === 'tous' || a.status === statusFilter;
+      const mCat = catFilter === 'toutes' || a.category === catFilter;
+      const mAuth = authorFilter === 'tous' || a.authorId === authorFilter;
+      const mQ = !q.trim() || a.title.toLowerCase().includes(q.toLowerCase());
+      return mStatus && mCat && mAuth && mQ;
+    });
+  }, [articles, statusFilter, catFilter, authorFilter, q]);
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const selectedArticles = useMemo(
+    () => articles.filter((a) => selectedIds.includes(a.id)),
+    [articles, selectedIds]
+  );
+
+  const canBulkPublish = useMemo(
+    () => selectedArticles.some((a) => (a.allowedTransitions || []).includes('publie')),
+    [selectedArticles]
+  );
+
+  const canBulkArchive = useMemo(
+    () => selectedArticles.some((a) => (a.allowedTransitions || []).includes('archive')),
+    [selectedArticles]
+  );
+
+  const applyBulkStatus = async (status: ArticleStatus) => {
+    const eligible = selectedArticles.filter((a) =>
+      (a.allowedTransitions || []).includes(status)
+    );
+    await Promise.all(eligible.map((art) => changeArticleStatus(art.id, status)));
+    setSelectedIds([]);
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <h1 className="font-editorial text-3xl font-bold">Articles ({filtered.length})</h1>
+        {permissions.canWrite && (
+          <button
+            type="button"
+            onClick={() => onOpenEditor()}
+            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold bg-[#102A43] text-white"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Rédiger un article</span>
+          </button>
+        )}
+      </div>
+
+      {/* Filtres */}
+      <div className="flex flex-wrap gap-3 text-xs">
+        <input
+          type="search"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Filtrer par titre..."
+          className="px-3 py-2 bg-white dark:bg-[#151921] border border-[#D6CEBE] dark:border-[#2C333F] min-w-[220px]"
+        />
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          className="px-3 py-2 bg-white dark:bg-[#151921] border border-[#D6CEBE] dark:border-[#2C333F]"
+        >
+          <option value="tous">Tous les statuts</option>
+          {(Object.keys(FR_TEXTS.statuses) as ArticleStatus[]).map((st) => (
+            <option key={st} value={st}>
+              {FR_TEXTS.statuses[st]}
+            </option>
+          ))}
+        </select>
+        <select
+          value={catFilter}
+          onChange={(e) => setCatFilter(e.target.value)}
+          className="px-3 py-2 bg-white dark:bg-[#151921] border border-[#D6CEBE] dark:border-[#2C333F]"
+        >
+          <option value="toutes">Toutes les rubriques</option>
+          {categories.map((c) => (
+            <option key={c.slug} value={c.slug}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+        <select
+          value={authorFilter}
+          onChange={(e) => setAuthorFilter(e.target.value)}
+          className="px-3 py-2 bg-white dark:bg-[#151921] border border-[#D6CEBE] dark:border-[#2C333F]"
+        >
+          <option value="tous">Tous les auteurs</option>
+          {journalists.map((j) => (
+            <option key={j.id} value={j.id}>
+              {j.name}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {/* Actions groupées */}
+      {selectedIds.length > 0 && (canBulkPublish || canBulkArchive) && (
+        <div className="p-3 bg-[#EFECE5] dark:bg-[#1B2028] border border-[#D6CEBE] dark:border-[#2C333F] flex flex-wrap items-center gap-3 text-xs">
+          <span className="font-semibold">{selectedIds.length} sélectionné(s) :</span>
+          {canBulkPublish && (
+            <button
+              type="button"
+              onClick={() => void applyBulkStatus('publie')}
+              className="px-3 py-1 bg-[#102A43] text-white font-semibold"
+            >
+              Publier ({selectedArticles.filter((a) => (a.allowedTransitions || []).includes('publie')).length})
+            </button>
+          )}
+          {canBulkArchive && (
+            <button
+              type="button"
+              onClick={() => void applyBulkStatus('archive')}
+              className="px-3 py-1 border border-[#D6CEBE] dark:border-[#2C333F]"
+            >
+              Archiver ({selectedArticles.filter((a) => (a.allowedTransitions || []).includes('archive')).length})
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Tableau haute densité */}
+      <div className="overflow-x-auto bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36]">
+        <table className="w-full text-left text-xs border-collapse">
+          <thead>
+            <tr className="border-b border-[#E2DDD3] dark:border-[#262C36] text-[#57534E]">
+              <th className="p-3 w-8" />
+              <th className="p-3">Titre</th>
+              <th className="p-3">Rubrique</th>
+              <th className="p-3">Auteur</th>
+              <th className="p-3">Statut</th>
+              <th className="p-3 text-right">Lectures</th>
+              <th className="p-3 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#E2DDD3] dark:divide-[#262C36]">
+            {filtered.map((art) => {
+              const author = journalists.find((j) => j.id === art.authorId);
+              return (
+                <tr key={art.id} className="hover:bg-[#FAF8F4] dark:hover:bg-[#1B2028]">
+                  <td className="p-3">
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.includes(art.id)}
+                      onChange={() => toggleSelect(art.id)}
+                    />
+                  </td>
+                  <td className="p-3 font-medium max-w-md">
+                    <button
+                      type="button"
+                      onClick={() => onOpenEditor(art.id)}
+                      className="text-left hover:underline font-editorial text-sm font-semibold"
+                    >
+                      {art.title}
+                    </button>
+                    {art.isFeatured && (
+                      <span className="ml-2 text-[10px] uppercase tracking-wider text-[#B91C1C] font-bold">
+                        À la une
+                      </span>
+                    )}
+                  </td>
+                  <td className="p-3 uppercase tracking-wider text-[11px]">{art.category}</td>
+                  <td className="p-3">{art.authorName || author?.name || 'Rédaction'}</td>
+                  <td className="p-3 font-semibold">{FR_TEXTS.statuses[art.status]}</td>
+                  <td className="p-3 text-right tabular-nums">{formatNumberFr(art.views)}</td>
+                  <td className="p-3 text-right whitespace-nowrap space-x-2">
+                    <Link
+                      to={`/article/${art.slug}`}
+                      className="inline-flex items-center gap-1 hover:underline"
+                    >
+                      <Eye className="w-3.5 h-3.5" /> Voir
+                    </Link>
+                    {permissions.canDeleteArticles && (
+                      <button
+                        type="button"
+                        onClick={() => void deleteArticle(art.id)}
+                        className="text-[#B91C1C] hover:underline ml-2"
+                        aria-label="Supprimer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5 inline" />
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+};
+
+/* 3. ÉDITEUR D'ARTICLE PROFESSIONNEL (avec versioning ETag / gestion 409) */
+export const CmsArticleEditorModule: React.FC<{
+  editingId?: string;
+  onDone: () => void;
+}> = ({ editingId, onDone }) => {
+  const {
+    articles,
+    categories,
+    journalists,
+    media,
+    permissions,
+    saveArticle,
+    changeArticleStatus,
+    pushToast,
+  } = useEditorial();
+
+  const existing = articles.find((a) => a.id === editingId);
+
+  const buildEmptyDraft = useCallback((): Article => {
+    const defaultImg = media.find((m) => m.type === 'image');
+    return {
+      id: '',
+      slug: '',
+      kicker: 'Enquête · Actualité',
+      title: '',
+      deck: '',
+      category: 'politique',
+      subtopic: 'Parlement',
+      badge: null,
+      status: 'brouillon',
+      authorId: journalists[0]?.id || '',
+      publishedAt: new Date().toISOString(),
+      readTimeMinutes: 4,
+      image: defaultImg?.url || '',
+      imageCaption: defaultImg?.caption || '',
+      imageCredit: defaultImg?.credit || '',
+      tags: ['Actualité'],
+      isPremium: false,
+      isFeatured: false,
+      isSubFeatured: false,
+      isUrgent: false,
+      isDontMiss: false,
+      views: 0,
+      avgReadCompletion: 0,
+      seoTitle: '',
+      seoDescription: '',
+      seoKeyword: '',
+      version: 1,
+      revisions: [],
+      internalNotes: [],
+      blocks: [
+        {
+          id: `b-${Date.now()}`,
+          type: 'paragraph',
+          text: '',
+        },
+      ],
+    };
+  }, [journalists, media]);
+
+  const [draft, setDraft] = useState<Article>(() => existing || buildEmptyDraft());
+  const [tagsInput, setTagsInput] = useState((draft.tags || []).join(', '));
+  const [previewMode, setPreviewMode] = useState<'none' | 'desktop' | 'mobile'>('none');
+  const [saving, setSaving] = useState(false);
+  const [loadingDetail, setLoadingDetail] = useState(Boolean(editingId));
+  const [conflictError, setConflictError] = useState(false);
+  const [showMediaPicker, setShowMediaPicker] = useState(false);
+
+  const loadFromServer = useCallback(async (id: string) => {
+    setLoadingDetail(true);
+    try {
+      const fresh = await fetchCmsArticleById(id);
+      setDraft(fresh);
+      setTagsInput((fresh.tags || []).join(', '));
+      setConflictError(false);
+    } catch {
+      pushToast('Impossible de charger les détails complets de l’article.', 'warning');
+    } finally {
+      setLoadingDetail(false);
+    }
+  }, [pushToast]);
+
+  useEffect(() => {
+    if (editingId) {
+      void loadFromServer(editingId);
+    } else {
+      setLoadingDetail(false);
+    }
+  }, [editingId, loadFromServer]);
+
+  useEffect(() => {
+    if (!editingId && !draft.authorId && journalists.length > 0) {
+      setDraft((prev) => (prev.authorId ? prev : { ...prev, authorId: journalists[0].id }));
+    }
+  }, [editingId, draft.authorId, journalists]);
+
+  const wordCount = useMemo(() => {
+    return draft.blocks
+      .map((b) => ('text' in b ? b.text : ''))
+      .join(' ')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean).length;
+  }, [draft.blocks]);
+
+  const seoEval = useMemo(
+    () =>
+      computeReadabilityScore(
+        draft.title,
+        draft.deck,
+        draft.seoTitle || draft.title,
+        draft.seoDescription || draft.deck,
+        draft.seoKeyword || '',
+        wordCount
+      ),
+    [draft, wordCount]
+  );
+
+  const addBlock = (type: ContentBlock['type']) => {
+    const id = `b-${Date.now()}`;
+    let newBlock: ContentBlock;
+    if (type === 'subheading') newBlock = { id, type: 'subheading', text: 'Nouvel intertitre' };
+    else if (type === 'quote') newBlock = { id, type: 'quote', text: 'Citation en exergue...', attribution: 'Source' };
+    else if (type === 'callout') newBlock = { id, type: 'callout', title: 'À retenir', text: 'Précision éditoriale...' };
+    else if (type === 'list') newBlock = { id, type: 'list', title: 'Points clés', items: ['Premier point', 'Deuxième point'] };
+    else if (type === 'table')
+      newBlock = {
+        id,
+        type: 'table',
+        caption: 'Tableau comparatif',
+        headers: ['Indicateur', '2025', '2026'],
+        rows: [['Volume', '100', '118']],
+      };
+    else if (type === 'readAlso')
+      newBlock = { id, type: 'readAlso', articleSlug: articles[0]?.slug || '', label: articles[0]?.title };
+    else newBlock = { id, type: 'paragraph', text: '' };
+
+    setDraft((prev) => ({ ...prev, blocks: [...prev.blocks, newBlock] }));
+  };
+
+  const updateBlock = (id: string, patch: Partial<ContentBlock>) => {
+    setDraft((prev) => ({
+      ...prev,
+      blocks: prev.blocks.map((b) => (b.id === id ? ({ ...b, ...patch } as ContentBlock) : b)),
+    }));
+  };
+
+  const removeBlock = (id: string) => {
+    setDraft((prev) => ({
+      ...prev,
+      blocks: prev.blocks.filter((b) => b.id !== id),
+    }));
+  };
+
+  const handleSave = async (nextStatus?: ArticleStatus) => {
+    if (!draft.title.trim()) {
+      pushToast('Veuillez saisir un titre avant d’enregistrer.', 'warning');
+      return;
+    }
+    if (!draft.authorId) {
+      pushToast('Veuillez sélectionner un auteur principal.', 'warning');
+      return;
+    }
+    if (nextStatus === 'programme' && !draft.scheduledFor) {
+      pushToast(
+        'Veuillez sélectionner une date et une heure pour programmer la publication.',
+        'warning'
+      );
+      return;
+    }
+    setSaving(true);
+    setConflictError(false);
+    try {
+      const finalSlug = draft.slug || slugifyFrench(draft.title);
+      const finalArticle: Article = {
+        ...draft,
+        slug: finalSlug,
+        readTimeMinutes: Math.max(2, Math.round(wordCount / 180)),
+        tags: tagsInput
+          .split(',')
+          .map((t) => t.trim())
+          .filter(Boolean),
+      };
+      const saved = await saveArticle(finalArticle, {
+        isExisting: Boolean(editingId),
+        revisionNote: nextStatus
+          ? `Sauvegarde (${FR_TEXTS.statuses[nextStatus]})`
+          : 'Édition manuelle',
+      });
+      if (nextStatus && nextStatus !== saved.status) {
+        await changeArticleStatus(saved.id, nextStatus, finalArticle.scheduledFor);
+      }
+      onDone();
+    } catch (err) {
+      if (err instanceof ApiError && err.statusCode === 409) {
+        setConflictError(true);
+        pushToast(err.message, 'warning');
+      } else if (err instanceof ApiError) {
+        pushToast(err.message, 'warning');
+      } else {
+        pushToast('Erreur lors de l’enregistrement sur le serveur.', 'warning');
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loadingDetail) {
+    return (
+      <div className="p-8 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] text-sm text-[#57534E]">
+        Chargement de l’article depuis le serveur...
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E2DDD3] dark:border-[#262C36]">
+        <div>
+          <h1 className="font-editorial text-3xl font-bold">
+            {editingId ? 'Modifier l’article' : 'Nouvel article'}
+          </h1>
+          <p className="text-xs text-[#57534E] dark:text-[#9CA3AF]">
+            Statut actuel : <strong>{FR_TEXTS.statuses[draft.status]}</strong> · Version serveur : v{draft.version || 1} ·{' '}
+            <span className="tabular-nums">{wordCount} mots</span>
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setPreviewMode(previewMode === 'desktop' ? 'none' : 'desktop')}
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs border border-[#D6CEBE] dark:border-[#2C333F]"
+          >
+            <Monitor className="w-3.5 h-3.5" />
+            <span>Aperçu bureau</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setPreviewMode(previewMode === 'mobile' ? 'none' : 'mobile')}
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs border border-[#D6CEBE] dark:border-[#2C333F]"
+          >
+            <Smartphone className="w-3.5 h-3.5" />
+            <span>Aperçu mobile</span>
+          </button>
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => void handleSave()}
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold border border-[#102A43] dark:border-[#FAF8F4] disabled:opacity-60"
+          >
+            <Save className="w-3.5 h-3.5" />
+            <span>
+              {saving
+                ? 'Enregistrement...'
+                : editingId
+                  ? 'Enregistrer les modifications'
+                  : 'Enregistrer brouillon'}
+            </span>
+          </button>
+          {(!editingId || (draft.allowedTransitions || []).includes('relecture')) && (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => void handleSave('relecture')}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#1E3A5F] text-white disabled:opacity-60"
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span>Envoyer en relecture</span>
+            </button>
+          )}
+          {editingId && (draft.allowedTransitions || []).includes('valide') && (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => void handleSave('valide')}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#14532D] text-white disabled:opacity-60"
+            >
+              <Check className="w-3.5 h-3.5" />
+              <span>Valider</span>
+            </button>
+          )}
+          {((!editingId && permissions.canPublish) ||
+            (editingId && (draft.allowedTransitions || []).includes('programme'))) &&
+            Boolean(draft.scheduledFor) && (
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => void handleSave('programme')}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#7C2D12] text-white disabled:opacity-60"
+              >
+                <Calendar className="w-3.5 h-3.5" />
+                <span>Programmer</span>
+              </button>
+            )}
+          {((!editingId && permissions.canPublish) ||
+            (editingId && (draft.allowedTransitions || []).includes('publie'))) && (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => void handleSave('publie')}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#B91C1C] text-white disabled:opacity-60"
+            >
+              <Check className="w-3.5 h-3.5" />
+              <span>Publier maintenant</span>
+            </button>
+          )}
+          {editingId && (draft.allowedTransitions || []).includes('brouillon') && (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => void handleSave('brouillon')}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs border border-[#D6CEBE] dark:border-[#2C333F] disabled:opacity-60"
+            >
+              <span>Renvoyer en brouillon</span>
+            </button>
+          )}
+          {editingId && (draft.allowedTransitions || []).includes('archive') && (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => void handleSave('archive')}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs border border-[#D6CEBE] dark:border-[#2C333F] text-[#B91C1C] disabled:opacity-60"
+            >
+              <span>Archiver</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {conflictError && editingId && (
+        <div className="p-4 bg-red-50 dark:bg-red-950/30 border border-red-300 dark:border-red-800 text-xs flex flex-wrap items-center justify-between gap-3">
+          <div className="text-[#B91C1C] dark:text-red-300 font-medium">
+            Conflit de version (HTTP 409) : cet article a été modifié par un autre membre de la rédaction depuis votre ouverture.
+          </div>
+          <button
+            type="button"
+            onClick={() => void loadFromServer(editingId)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#B91C1C] text-white font-semibold"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Recharger la dernière version</span>
+          </button>
+        </div>
+      )}
+
+      {/* Aperçu Desktop / Mobile */}
+      {previewMode !== 'none' && (
+        <div className="p-6 bg-[#EFECE5] dark:bg-[#11151C] border border-[#D6CEBE] dark:border-[#2C333F] flex justify-center">
+          <div
+            className={`bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] p-6 ${
+              previewMode === 'mobile' ? 'w-[375px]' : 'w-full max-w-3xl'
+            }`}
+          >
+            <p className="text-xs uppercase tracking-widest text-[#102A43] dark:text-sky-300 font-semibold">
+              {draft.kicker}
+            </p>
+            <h2 className="font-editorial text-2xl md:text-3xl font-bold mt-1">
+              {draft.title || 'Titre de l’article'}
+            </h2>
+            <p className="font-prose text-base text-[#57534E] mt-2">{draft.deck}</p>
+            {draft.image && (
+              <div className="mt-4">
+                <EditorialImage src={draft.image} alt={draft.title} aspectClass="aspect-[16/9]" />
+              </div>
+            )}
+            <div className="mt-4 space-y-3 font-prose text-sm leading-relaxed">
+              {draft.blocks.map((b) =>
+                'text' in b ? <p key={b.id}>{b.text}</p> : null
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Colonne principale : titre, chapô, blocs riches */}
+        <div className="lg:col-span-8 space-y-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] p-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <label className="text-xs block">
+              <span className="text-[#57534E] block mb-1">Surtitre (Kicker)</span>
+              <input
+                type="text"
+                value={draft.kicker}
+                onChange={(e) => setDraft({ ...draft, kicker: e.target.value })}
+                className="w-full px-3 py-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent text-sm"
+              />
+            </label>
+            <label className="text-xs block">
+              <span className="text-[#57534E] block mb-1">URL lisible (slug)</span>
+              <input
+                type="text"
+                value={draft.slug || slugifyFrench(draft.title)}
+                onChange={(e) => setDraft({ ...draft, slug: e.target.value })}
+                className="w-full px-3 py-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent text-sm"
+              />
+            </label>
+          </div>
+
+          <label className="block">
+            <span className="text-xs text-[#57534E] block mb-1">Titre de l’article</span>
+            <input
+              type="text"
+              value={draft.title}
+              onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+              placeholder="Saisissez un titre clair et percutant..."
+              className="w-full px-3 py-2.5 font-editorial text-2xl font-bold border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+            />
+          </label>
+
+          <label className="block">
+            <span className="text-xs text-[#57534E] block mb-1">Chapô (accroche éditoriale)</span>
+            <textarea
+              rows={3}
+              value={draft.deck}
+              onChange={(e) => setDraft({ ...draft, deck: e.target.value })}
+              placeholder="Résumez l’angle et l’enjeu principal en deux phrases..."
+              className="w-full px-3 py-2 font-prose text-base border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+            />
+          </label>
+
+          {/* Éditeur de blocs riche */}
+          <div className="space-y-4 pt-4 border-t border-[#E2DDD3] dark:border-[#262C36]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs uppercase tracking-widest font-semibold text-[#57534E]">
+                Corps de l’article (blocs modulaires)
+              </span>
+              <div className="flex flex-wrap gap-1.5 text-xs">
+                {[
+                  { type: 'paragraph', label: '+ Texte' },
+                  { type: 'subheading', label: '+ Intertitre' },
+                  { type: 'quote', label: '+ Citation' },
+                  { type: 'callout', label: '+ Encadré' },
+                  { type: 'list', label: '+ Liste' },
+                  { type: 'table', label: '+ Tableau' },
+                  { type: 'readAlso', label: '+ À lire aussi' },
+                ].map((btn) => (
+                  <button
+                    key={btn.type}
+                    type="button"
+                    onClick={() => addBlock(btn.type as ContentBlock['type'])}
+                    className="px-2.5 py-1 border border-[#D6CEBE] dark:border-[#2C333F] hover:border-[#102A43]"
+                  >
+                    {btn.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {draft.blocks.map((block, idx) => (
+              <div
+                key={block.id}
+                className="p-3.5 border border-[#E2DDD3] dark:border-[#262C36] bg-[#FAF8F4] dark:bg-[#0D1014] space-y-2"
+              >
+                <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-[#57534E]">
+                  <span>
+                    Bloc #{idx + 1} · {block.type}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => removeBlock(block.id)}
+                    className="text-[#B91C1C] hover:underline"
+                  >
+                    Retirer
+                  </button>
+                </div>
+
+                {block.type === 'paragraph' && (
+                  <textarea
+                    rows={4}
+                    value={block.text}
+                    onChange={(e) => updateBlock(block.id, { text: e.target.value })}
+                    placeholder="Rédigez le paragraphe..."
+                    className="w-full p-2 text-sm bg-white dark:bg-[#151921] border border-[#D6CEBE] dark:border-[#2C333F]"
+                  />
+                )}
+
+                {block.type === 'subheading' && (
+                  <input
+                    type="text"
+                    value={block.text}
+                    onChange={(e) => updateBlock(block.id, { text: e.target.value })}
+                    className="w-full p-2 font-editorial text-lg font-bold bg-white dark:bg-[#151921] border border-[#D6CEBE] dark:border-[#2C333F]"
+                  />
+                )}
+
+                {block.type === 'quote' && (
+                  <div className="space-y-2">
+                    <input
+                      type="text"
+                      value={block.text}
+                      onChange={(e) => updateBlock(block.id, { text: e.target.value })}
+                      placeholder="Citation..."
+                      className="w-full p-2 text-sm italic bg-white dark:bg-[#151921] border border-[#D6CEBE] dark:border-[#2C333F]"
+                    />
+                    <input
+                      type="text"
+                      value={block.attribution || ''}
+                      onChange={(e) => updateBlock(block.id, { attribution: e.target.value })}
+                      placeholder="Auteur de la citation"
+                      className="w-full p-2 text-xs bg-white dark:bg-[#151921] border border-[#D6CEBE] dark:border-[#2C333F]"
+                    />
+                  </div>
+                )}
+
+                {block.type === 'callout' && (
+                  <div className="space-y-2">
+                    <input
+                      type="text"
+                      value={block.title}
+                      onChange={(e) => updateBlock(block.id, { title: e.target.value })}
+                      className="w-full p-2 text-xs font-bold bg-white dark:bg-[#151921] border border-[#D6CEBE] dark:border-[#2C333F]"
+                    />
+                    <textarea
+                      rows={2}
+                      value={block.text}
+                      onChange={(e) => updateBlock(block.id, { text: e.target.value })}
+                      className="w-full p-2 text-xs bg-white dark:bg-[#151921] border border-[#D6CEBE] dark:border-[#2C333F]"
+                    />
+                  </div>
+                )}
+
+                {block.type === 'list' && (
+                  <textarea
+                    rows={3}
+                    value={block.items.join('\n')}
+                    onChange={(e) => updateBlock(block.id, { items: e.target.value.split('\n') })}
+                    placeholder="Un élément par ligne..."
+                    className="w-full p-2 text-xs bg-white dark:bg-[#151921] border border-[#D6CEBE] dark:border-[#2C333F]"
+                  />
+                )}
+
+                {block.type === 'readAlso' && (
+                  <select
+                    value={block.articleSlug}
+                    onChange={(e) => {
+                      const chosen = articles.find((a) => a.slug === e.target.value);
+                      updateBlock(block.id, { articleSlug: e.target.value, label: chosen?.title });
+                    }}
+                    className="w-full p-2 text-xs bg-white dark:bg-[#151921] border border-[#D6CEBE] dark:border-[#2C333F]"
+                  >
+                    {articles.map((a) => (
+                      <option key={a.id} value={a.slug}>
+                        {a.title}
+                      </option>
+                    ))}
+                  </select>
+                )}
+
+                {block.type === 'table' && (
+                  <p className="text-xs text-[#57534E]">
+                    Tableau : {block.caption} ({block.rows.length} ligne(s))
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Colonne latérale : métadonnées, média, SEO, historique */}
+        <div className="lg:col-span-4 space-y-5">
+          <div className="p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-3 text-xs">
+            <h2 className="font-editorial text-lg font-bold">Classement & Options</h2>
+
+            <label className="block">
+              <span className="text-[#57534E] block mb-1">Rubrique</span>
+              <select
+                value={draft.category}
+                onChange={(e) => setDraft({ ...draft, category: e.target.value as CategorySlug })}
+                className="w-full p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+              >
+                {categories.map((c) => (
+                  <option key={c.slug} value={c.slug}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="block">
+              <span className="text-[#57534E] block mb-1">Badge éditorial</span>
+              <select
+                value={draft.badge || ''}
+                onChange={(e) =>
+                  setDraft({ ...draft, badge: (e.target.value || null) as ArticleBadge })
+                }
+                className="w-full p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+              >
+                <option value="">Aucun</option>
+                <option value="Exclusif">Exclusif</option>
+                <option value="Enquête">Enquête</option>
+                <option value="Analyse">Analyse</option>
+                <option value="Opinion">Opinion</option>
+                <option value="Fact-check">Fact-check</option>
+              </select>
+            </label>
+
+            <label className="block">
+              <span className="text-[#57534E] block mb-1">Auteur principal</span>
+              <select
+                value={draft.authorId}
+                onChange={(e) => setDraft({ ...draft, authorId: e.target.value })}
+                className="w-full p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+              >
+                {journalists.map((j) => (
+                  <option key={j.id} value={j.id}>
+                    {j.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="block">
+              <span className="text-[#57534E] block mb-1">Mots-clés (séparés par des virgules)</span>
+              <input
+                type="text"
+                value={tagsInput}
+                onChange={(e) => setTagsInput(e.target.value)}
+                className="w-full p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+              />
+            </label>
+
+            <label className="block">
+              <span className="text-[#57534E] block mb-1">Programmer la publication</span>
+              <input
+                type="datetime-local"
+                value={draft.scheduledFor ? draft.scheduledFor.slice(0, 16) : ''}
+                onChange={(e) => setDraft({ ...draft, scheduledFor: e.target.value })}
+                className="w-full p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+              />
+            </label>
+
+            <div className="space-y-2 pt-2">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={draft.isPremium}
+                  onChange={(e) => setDraft({ ...draft, isPremium: e.target.checked })}
+                />
+                <span>Article réservé aux abonnés (Premium)</span>
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={draft.isFeatured}
+                  onChange={(e) => setDraft({ ...draft, isFeatured: e.target.checked })}
+                />
+                <span>Mettre en Grande Une</span>
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={draft.isUrgent}
+                  onChange={(e) => setDraft({ ...draft, isUrgent: e.target.checked })}
+                />
+                <span>Afficher dans le ticker Urgent</span>
+              </label>
+            </div>
+          </div>
+
+          {/* Image principale & sélecteur médiathèque */}
+          <div className="p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-3 text-xs">
+            <div className="flex items-center justify-between">
+              <h2 className="font-editorial text-lg font-bold">Image principale</h2>
+              <button
+                type="button"
+                onClick={() => setShowMediaPicker((v) => !v)}
+                className="underline font-semibold"
+              >
+                {showMediaPicker ? 'Fermer' : 'Médiathèque'}
+              </button>
+            </div>
+            {draft.image && (
+              <EditorialImage src={draft.image} alt={draft.title || 'Aperçu'} aspectClass="aspect-[16/9]" />
+            )}
+            {showMediaPicker && (
+              <div className="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto pt-2">
+                {media
+                  .filter((m) => m.type === 'image')
+                  .map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => {
+                        setDraft({
+                          ...draft,
+                          image: m.url,
+                          imageCaption: m.caption,
+                          imageCredit: m.credit,
+                        });
+                        setShowMediaPicker(false);
+                      }}
+                      className="border border-[#D6CEBE] hover:border-[#102A43] p-1 text-left"
+                    >
+                      <EditorialImage src={m.url} alt={m.title} aspectClass="aspect-[4/3]" />
+                      <span className="block truncate text-[10px] mt-1">{m.title}</span>
+                    </button>
+                  ))}
+              </div>
+            )}
+            <input
+              type="url"
+              value={draft.image}
+              onChange={(e) => setDraft({ ...draft, image: e.target.value })}
+              placeholder="URL de l’image principale"
+              className="w-full p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+            />
+            <input
+              type="text"
+              value={draft.imageCredit}
+              onChange={(e) => setDraft({ ...draft, imageCredit: e.target.value })}
+              placeholder="Crédit photographique"
+              className="w-full p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+            />
+          </div>
+
+          {/* Assistant SEO */}
+          <div className="p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-3 text-xs">
+            <div className="flex items-center justify-between">
+              <h2 className="font-editorial text-lg font-bold">Assistant SEO</h2>
+              <span className="font-bold tabular-nums text-[#102A43] dark:text-sky-300">
+                Lisibilité : {seoEval.score}/100
+              </span>
+            </div>
+            <input
+              type="text"
+              value={draft.seoKeyword || ''}
+              onChange={(e) => setDraft({ ...draft, seoKeyword: e.target.value })}
+              placeholder="Mot-clé principal"
+              className="w-full p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+            />
+            <input
+              type="text"
+              value={draft.seoTitle || ''}
+              onChange={(e) => setDraft({ ...draft, seoTitle: e.target.value })}
+              placeholder="Titre SEO (balise title)"
+              className="w-full p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+            />
+            <textarea
+              rows={2}
+              value={draft.seoDescription || ''}
+              onChange={(e) => setDraft({ ...draft, seoDescription: e.target.value })}
+              placeholder="Méta-description (120–160 caractères)"
+              className="w-full p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+            />
+            {seoEval.hints.length > 0 && (
+              <ul className="list-disc pl-4 text-[#57534E] space-y-1">
+                {seoEval.hints.map((h) => (
+                  <li key={h}>{h}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          {/* Historique des versions */}
+          <div className="p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-2 text-xs">
+            <h2 className="font-editorial text-lg font-bold">Historique des versions</h2>
+            {draft.revisions.length === 0 ? (
+              <p className="text-[#57534E]">Aucune révision antérieure enregistrée.</p>
+            ) : (
+              <ul className="divide-y divide-[#E2DDD3] dark:divide-[#262C36]">
+                {draft.revisions.map((rev) => (
+                  <li key={rev.id} className="py-2">
+                    <p className="font-semibold">
+                      {rev.versionNumber ? `v${rev.versionNumber} · ` : ''}
+                      {rev.note}
+                    </p>
+                    <p className="text-[#57534E]">
+                      {rev.authorName} · {formatRelativeTime(rev.savedAt)}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/* 4. WORKFLOW ÉDITORIAL */
+export const CmsWorkflowModule: React.FC<{ onOpenEditor: (id: string) => void }> = ({
+  onOpenEditor,
+}) => {
+  const { articles, journalists, permissions, changeArticleStatus, addInternalNote } = useEditorial();
+  const [noteInput, setNoteInput] = useState<Record<string, string>>({});
+
+  const columns: ArticleStatus[] = [
+    'brouillon',
+    'relecture',
+    'valide',
+    'programme',
+    'publie',
+    'archive',
+  ];
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="font-editorial text-3xl font-bold">Workflow éditorial</h1>
+        <p className="text-sm text-[#57534E]">
+          Suivi des articles de la rédaction initiale jusqu’à la publication.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+        {columns.map((status) => {
+          const items = articles.filter((a) => a.status === status).slice(0, 6);
+          return (
+            <div
+              key={status}
+              className="p-4 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-3"
+            >
+              <div className="flex items-center justify-between pb-2 border-b border-[#E2DDD3] dark:border-[#262C36]">
+                <h2 className="font-editorial font-bold text-lg">{FR_TEXTS.statuses[status]}</h2>
+                <span className="text-xs font-semibold tabular-nums text-[#57534E]">
+                  {articles.filter((a) => a.status === status).length}
+                </span>
+              </div>
+
+              <div className="space-y-3">
+                {items.map((art) => {
+                  const author = journalists.find((j) => j.id === art.authorId);
+                  return (
+                    <div
+                      key={art.id}
+                      className="p-3 bg-[#FAF8F4] dark:bg-[#0D1014] border border-[#E2DDD3] dark:border-[#262C36] space-y-2 text-xs"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => onOpenEditor(art.id)}
+                        className="font-editorial font-bold text-sm text-left hover:underline"
+                      >
+                        {art.title}
+                      </button>
+                      <p className="text-[#57534E]">
+                        {art.authorName || author?.name || 'Rédaction'} · {art.category}
+                      </p>
+
+                      {art.internalNotes.length > 0 && (
+                        <p className="italic text-[#102A43] dark:text-sky-300">
+                          Note : « {art.internalNotes[0].text} »
+                        </p>
+                      )}
+
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {(art.allowedTransitions || []).map((target) => {
+                          if (target === 'relecture') {
+                            return (
+                              <button
+                                key={target}
+                                type="button"
+                                onClick={() => void changeArticleStatus(art.id, 'relecture')}
+                                className="px-2 py-1 bg-[#102A43] text-white"
+                              >
+                                Passer en relecture
+                              </button>
+                            );
+                          }
+                          if (target === 'valide') {
+                            return (
+                              <button
+                                key={target}
+                                type="button"
+                                onClick={() => void changeArticleStatus(art.id, 'valide')}
+                                className="px-2 py-1 bg-[#14532D] text-white"
+                              >
+                                Valider
+                              </button>
+                            );
+                          }
+                          if (target === 'publie') {
+                            return (
+                              <button
+                                key={target}
+                                type="button"
+                                onClick={() => void changeArticleStatus(art.id, 'publie')}
+                                className="px-2 py-1 bg-[#B91C1C] text-white"
+                              >
+                                Publier
+                              </button>
+                            );
+                          }
+                          if (target === 'programme') {
+                            return (
+                              <button
+                                key={target}
+                                type="button"
+                                onClick={() =>
+                                  void changeArticleStatus(
+                                    art.id,
+                                    'programme',
+                                    new Date(Date.now() + 86400000).toISOString()
+                                  )
+                                }
+                                className="px-2 py-1 border border-[#D6CEBE] dark:border-[#2C333F]"
+                              >
+                                Programmer J+1
+                              </button>
+                            );
+                          }
+                          if (target === 'brouillon') {
+                            return (
+                              <button
+                                key={target}
+                                type="button"
+                                onClick={() => void changeArticleStatus(art.id, 'brouillon')}
+                                className="px-2 py-1 border border-[#D6CEBE] dark:border-[#2C333F]"
+                              >
+                                Renvoyer en brouillon
+                              </button>
+                            );
+                          }
+                          if (target === 'archive') {
+                            return (
+                              <button
+                                key={target}
+                                type="button"
+                                onClick={() => void changeArticleStatus(art.id, 'archive')}
+                                className="px-2 py-1 border border-[#D6CEBE] dark:border-[#2C333F] text-[#B91C1C]"
+                              >
+                                Archiver
+                              </button>
+                            );
+                          }
+                          return null;
+                        })}
+                      </div>
+
+                      <div className="flex gap-1 pt-1">
+                        <input
+                          type="text"
+                          value={noteInput[art.id] || ''}
+                          onChange={(e) => setNoteInput({ ...noteInput, [art.id]: e.target.value })}
+                          placeholder="Ajouter note interne..."
+                          className="flex-1 px-2 py-1 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!noteInput[art.id]?.trim()) return;
+                            void addInternalNote(art.id, noteInput[art.id]);
+                            setNoteInput({ ...noteInput, [art.id]: '' });
+                          }}
+                          className="px-2 py-1 border border-[#D6CEBE]"
+                        >
+                          OK
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
+/* 5. PLANNING ÉDITORIAL */
+export const CmsPlanningModule: React.FC<{ onOpenEditor: (id: string) => void }> = ({
+  onOpenEditor,
+}) => {
+  const { articles } = useEditorial();
+  const scheduledAndRecent = useMemo(
+    () =>
+      [...articles]
+        .filter((a) => a.status === 'programme' || a.status === 'valide' || a.status === 'relecture' || a.status === 'publie')
+        .slice(0, 14),
+    [articles]
+  );
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="font-editorial text-3xl font-bold flex items-center gap-2">
+            <Calendar className="w-6 h-6" />
+            <span>Planning éditorial</span>
+          </h1>
+          <p className="text-sm text-[#57534E]">
+            Calendrier des sorties programmées, validations à venir et publications récentes.
+          </p>
+        </div>
+      </div>
+
+      <div className="bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] divide-y divide-[#E2DDD3] dark:divide-[#262C36]">
+        {scheduledAndRecent.map((art) => (
+          <div key={art.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <span className="text-xs uppercase tracking-wider font-semibold text-[#102A43] dark:text-sky-300">
+                {FR_TEXTS.statuses[art.status]} · {art.category}
+              </span>
+              <button
+                type="button"
+                onClick={() => onOpenEditor(art.id)}
+                className="block font-editorial text-lg font-bold text-left hover:underline mt-0.5"
+              >
+                {art.title}
+              </button>
+            </div>
+            <div className="text-xs text-[#57534E] tabular-nums shrink-0">
+              {formatFrenchDate(art.scheduledFor || art.publishedAt, true)}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};

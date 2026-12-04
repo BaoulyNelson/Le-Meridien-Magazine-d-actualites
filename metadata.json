@@ -1,0 +1,6 @@
+{
+  "name": "Le Méridien — Magazine d'actualités & Rédaction",
+  "description": "Média d'information francophone indépendant : enquêtes, politique, économie, société, culture, sciences, climat et espace rédactionnel complet.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

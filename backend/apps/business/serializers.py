@@ -1,0 +1,338 @@
+"""Serializers économiques : abonnements, publicités, demandes annonceurs, carrières, chiffre du jour, tâches, logs et paramètres."""
+import uuid
+
+from rest_framework import serializers
+
+from apps.common.sanitization import parse_finite_float, sanitize_plain_text, validate_safe_url
+from apps.editorial.models import AuthorProfile
+
+from .models import (
+    ActivityLog,
+    AdCampaign,
+    AdInquiry,
+    Advertiser,
+    DailyAnalyticsSnapshot,
+    EditorialTask,
+    JobApplication,
+    JobOpening,
+    KeyFigure,
+    SiteSettings,
+    Subscription,
+    SubscriptionPlan,
+)
+
+
+class SubscriptionPlanSerializer(serializers.ModelSerializer):
+    monthly_price = serializers.FloatField()
+    annual_price = serializers.FloatField()
+
+    class Meta:
+        model = SubscriptionPlan
+        fields = [
+            "id",
+            "name",
+            "tagline",
+            "monthly_price",
+            "annual_price",
+            "features",
+            "highlighted",
+        ]
+
+
+class SubscriptionSerializer(serializers.ModelSerializer):
+    plan = SubscriptionPlanSerializer(read_only=True)
+    user_email = serializers.EmailField(source="user.email", read_only=True)
+    user_name = serializers.CharField(source="user.full_name", read_only=True)
+
+    class Meta:
+        model = Subscription
+        fields = [
+            "id",
+            "user_email",
+            "user_name",
+            "plan",
+            "billing_cycle",
+            "is_active",
+            "started_at",
+            "expires_at",
+        ]
+
+
+class AdCampaignSerializer(serializers.ModelSerializer):
+    advertiser_name = serializers.CharField(source="advertiser.name", read_only=True)
+    advertiser = serializers.CharField(write_only=True, required=False)
+
+    class Meta:
+        model = AdCampaign
+        fields = [
+            "id",
+            "advertiser",
+            "advertiser_name",
+            "title",
+            "placement",
+            "cta_label",
+            "tagline",
+            "start_date",
+            "end_date",
+            "impressions",
+            "clicks",
+            "budget_eur",
+            "active",
+        ]
+        read_only_fields = ["id", "impressions", "clicks"]
+
+    def validate_title(self, value: str) -> str:
+        clean = sanitize_plain_text(value)
+        if len(clean) < 2:
+            raise serializers.ValidationError("Le titre de la campagne est requis.")
+        return clean
+
+    def validate_tagline(self, value: str) -> str:
+        return sanitize_plain_text(value)
+
+    def validate_cta_label(self, value: str) -> str:
+        clean = sanitize_plain_text(value)
+        if not clean:
+            raise serializers.ValidationError("Le libellé du bouton d'appel à l'action est requis.")
+        return clean
+
+    def validate_advertiser(self, value: str) -> str:
+        clean = sanitize_plain_text(value)
+        if len(clean) < 2:
+            raise serializers.ValidationError("Le nom de l'annonceur doit contenir au moins 2 caractères.")
+        return clean
+
+    def validate(self, attrs):
+        start_date = attrs.get("start_date", getattr(self.instance, "start_date", None))
+        end_date = attrs.get("end_date", getattr(self.instance, "end_date", None))
+        if start_date and end_date and end_date < start_date:
+            raise serializers.ValidationError(
+                {"end_date": "La date de fin doit être postérieure ou égale à la date de début."}
+            )
+        return attrs
+
+    def create(self, validated_data):
+        advertiser_name = sanitize_plain_text(validated_data.pop("advertiser", "Annonceur"))
+        if not advertiser_name:
+            raise serializers.ValidationError({"advertiser": "Le nom de l'annonceur est requis."})
+        advertiser, _ = Advertiser.objects.get_or_create(name=advertiser_name)
+        return AdCampaign.objects.create(advertiser=advertiser, **validated_data)
+
+
+class AdInquiryCreateSerializer(serializers.Serializer):
+    company = serializers.CharField(min_length=2, max_length=160)
+    email = serializers.EmailField()
+    message = serializers.CharField(required=False, allow_blank=True, default="", max_length=2000)
+    website = serializers.CharField(required=False, allow_blank=True, default="", write_only=True)
+
+    def validate_company(self, value: str) -> str:
+        clean = sanitize_plain_text(value)
+        if len(clean) < 2:
+            raise serializers.ValidationError("Le nom de l'organisme doit contenir au moins 2 caractères.")
+        return clean
+
+    def validate_email(self, value: str) -> str:
+        return value.strip().lower()
+
+    def validate_message(self, value: str) -> str:
+        return sanitize_plain_text(value)
+
+
+class AdInquiryAdminSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AdInquiry
+        fields = ["id", "company", "email", "message", "reviewed", "created_at"]
+        read_only_fields = ["id", "company", "email", "message", "created_at"]
+
+
+class JobOpeningSerializer(serializers.ModelSerializer):
+    id = serializers.CharField(required=False, max_length=60)
+
+    class Meta:
+        model = JobOpening
+        fields = ["id", "title", "location", "team", "contract_type", "description", "is_active", "created_at"]
+        read_only_fields = ["created_at"]
+
+    def validate_title(self, value: str) -> str:
+        clean = sanitize_plain_text(value)
+        if len(clean) < 3:
+            raise serializers.ValidationError("L'intitulé du poste doit contenir au moins 3 caractères.")
+        return clean
+
+    def validate_location(self, value: str) -> str:
+        clean = sanitize_plain_text(value)
+        if len(clean) < 2:
+            raise serializers.ValidationError("La localisation est requise.")
+        return clean
+
+    def validate_team(self, value: str) -> str:
+        clean = sanitize_plain_text(value)
+        if len(clean) < 2:
+            raise serializers.ValidationError("L'équipe ou le service est requis.")
+        return clean
+
+    def validate_contract_type(self, value: str) -> str:
+        return sanitize_plain_text(value) or "CDI"
+
+    def validate_description(self, value: str) -> str:
+        return sanitize_plain_text(value)
+
+    def create(self, validated_data):
+        if not validated_data.get("id"):
+            validated_data["id"] = f"job-{uuid.uuid4().hex[:8]}"
+        return super().create(validated_data)
+
+
+class JobApplicationCreateSerializer(serializers.Serializer):
+    opening_id = serializers.SlugRelatedField(
+        source="opening",
+        slug_field="id",
+        queryset=JobOpening.objects.filter(is_active=True),
+    )
+    applicant_name = serializers.CharField(min_length=2, max_length=160)
+    email = serializers.EmailField()
+    message = serializers.CharField(min_length=10, max_length=3000)
+    portfolio_url = serializers.CharField(required=False, allow_blank=True, default="", max_length=500)
+    website = serializers.CharField(required=False, allow_blank=True, default="", write_only=True)
+
+    def validate_applicant_name(self, value: str) -> str:
+        clean = sanitize_plain_text(value)
+        if len(clean) < 2:
+            raise serializers.ValidationError("Le nom complet doit contenir au moins 2 caractères.")
+        return clean
+
+    def validate_email(self, value: str) -> str:
+        return value.strip().lower()
+
+    def validate_message(self, value: str) -> str:
+        clean = sanitize_plain_text(value)
+        if len(clean) < 10:
+            raise serializers.ValidationError("Le message de motivation doit contenir au moins 10 caractères.")
+        return clean
+
+    def validate_portfolio_url(self, value: str) -> str:
+        return validate_safe_url(value)
+
+
+class JobApplicationAdminSerializer(serializers.ModelSerializer):
+    opening_id = serializers.CharField(source="opening.id", read_only=True)
+    opening_title = serializers.CharField(source="opening.title", read_only=True)
+
+    class Meta:
+        model = JobApplication
+        fields = [
+            "id",
+            "opening_id",
+            "opening_title",
+            "applicant_name",
+            "email",
+            "message",
+            "portfolio_url",
+            "status",
+            "created_at",
+        ]
+        read_only_fields = [
+            "id",
+            "opening_id",
+            "opening_title",
+            "applicant_name",
+            "email",
+            "message",
+            "portfolio_url",
+            "created_at",
+        ]
+
+
+class KeyFigureSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = KeyFigure
+        fields = ["value_label", "description", "series", "updated_at"]
+        read_only_fields = ["updated_at"]
+
+    def validate_value_label(self, value: str) -> str:
+        clean = sanitize_plain_text(value)
+        if not clean:
+            raise serializers.ValidationError("La valeur principale du chiffre du jour est requise.")
+        return clean
+
+    def validate_description(self, value: str) -> str:
+        clean = sanitize_plain_text(value)
+        if len(clean) < 5:
+            raise serializers.ValidationError("La légende du chiffre du jour doit contenir au moins 5 caractères.")
+        return clean
+
+    def validate_series(self, value):
+        if not isinstance(value, list):
+            raise serializers.ValidationError("La série doit être une liste de points.")
+        if len(value) > 20:
+            raise serializers.ValidationError("La série ne peut pas dépasser 20 points.")
+        cleaned = []
+        for pt in value:
+            if not isinstance(pt, dict):
+                raise serializers.ValidationError("Chaque point de la série doit être un objet valide.")
+            annee = sanitize_plain_text(str(pt.get("annee", "")))[:32]
+            if not annee:
+                raise serializers.ValidationError("Chaque point doit comporter un libellé 'annee'.")
+            raw_val = pt.get("valeur") if "valeur" in pt else pt.get("capacite")
+            valeur = parse_finite_float(raw_val, f"série {annee}")
+            cleaned.append({"annee": annee, "valeur": valeur})
+        return cleaned
+
+
+class EditorialTaskSerializer(serializers.ModelSerializer):
+    assignee_id = serializers.SlugRelatedField(
+        source="assignee",
+        slug_field="id",
+        queryset=AuthorProfile.objects.all(),
+        allow_null=True,
+        required=False,
+    )
+    due_date = serializers.CharField(source="due_date_label")
+
+    class Meta:
+        model = EditorialTask
+        fields = ["id", "title", "assignee_id", "due_date", "priority", "done", "created_at"]
+        read_only_fields = ["id", "created_at"]
+
+    def validate_title(self, value: str) -> str:
+        return sanitize_plain_text(value)
+
+
+class ActivityLogSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ActivityLog
+        fields = [
+            "id",
+            "actor_name",
+            "actor_role",
+            "action",
+            "target",
+            "ip_address",
+            "user_agent",
+            "timestamp",
+        ]
+
+
+class SiteSettingsSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SiteSettings
+        fields = [
+            "magazine_name",
+            "slogan",
+            "region_coverage",
+            "primary_color",
+            "accent_color",
+            "default_language",
+            "seo_global_title",
+            "seo_global_description",
+            "cookies_policy_version",
+            "social_links",
+            "weather_display",
+            "exchange_display",
+        ]
+
+
+class DailyAnalyticsSnapshotSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = DailyAnalyticsSnapshot
+        fields = ["date", "visitors", "page_views", "avg_read_seconds"]
