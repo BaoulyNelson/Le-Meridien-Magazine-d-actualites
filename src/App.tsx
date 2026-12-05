@@ -2,6 +2,7 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { DonationModal } from './components/common/DonationModal';
 import { OfflineIndicator } from './components/common/PWAWidgets';
 import { ToastStack } from './components/common/ToastStack';
 import {
@@ -199,6 +200,7 @@ const AppRoutes: React.FC = () => {
       />
       <FloatingPodcastPlayer />
       <CookieConsentBar />
+      <DonationModal />
       <ToastStack />
       <OfflineIndicator />
     </div>

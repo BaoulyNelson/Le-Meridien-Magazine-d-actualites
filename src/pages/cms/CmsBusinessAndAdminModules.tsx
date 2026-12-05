@@ -1,6 +1,6 @@
 /* Modules CMS 14 à 19 : Publicités, Abonnements, Statistiques serveur, Utilisateurs/Rôles RBAC, Journal d'activité et Paramètres */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Upload, X } from 'lucide-react';
+import { Edit3, Plus, Star, Trash2, Upload, X } from 'lucide-react';
 import {
   Bar,
   BarChart,
@@ -18,7 +18,13 @@ import { PasswordStrengthMeter } from '../../components/common/PasswordStrengthM
 import { useEditorial } from '../../context/EditorialContext';
 import { ROLE_PERMISSIONS } from '../../i18n/fr';
 import { LANGUAGE_OPTIONS } from '../../i18n/translations';
-import { AdvertiserCampaign, JobApplicationStatus, SupportedLanguage, UserRoleId } from '../../types/editorial';
+import {
+  AdvertiserCampaign,
+  JobApplicationStatus,
+  SubscriptionPlan,
+  SupportedLanguage,
+  UserRoleId,
+} from '../../types/editorial';
 import { formatFrenchDate, formatNumberFr } from '../../utils/formatters';
 import { evaluatePassword } from '../../utils/passwordStrength';
 
@@ -213,9 +219,31 @@ export const CmsAdsModule: React.FC = () => {
   );
 };
 
-/* 15. ABONNEMENTS ET LECTEURS (Données serveur) */
+/* 15. ABONNEMENTS ET LECTEURS (Données serveur & forfaits dynamiques) */
 export const CmsSubscriptionsModule: React.FC = () => {
-  const { plans, cmsSubscriptions, cmsAnalytics, language } = useEditorial();
+  const {
+    plans,
+    cmsSubscriptions,
+    cmsAnalytics,
+    permissions,
+    language,
+    createSubscriptionPlan,
+    updateSubscriptionPlan,
+    deleteSubscriptionPlan,
+    pushToast,
+  } = useEditorial();
+
+  const formRef = useRef<HTMLFormElement | null>(null);
+  const [editingPlanId, setEditingPlanId] = useState<string | null>(null);
+  const [name, setName] = useState('');
+  const [tagline, setTagline] = useState('');
+  const [monthlyPrice, setMonthlyPrice] = useState('4');
+  const [annualPrice, setAnnualPrice] = useState('40');
+  const [highlighted, setHighlighted] = useState(false);
+  const [features, setFeatures] = useState<string[]>(['']);
+  const [submitting, setSubmitting] = useState(false);
+  const [busyPlanId, setBusyPlanId] = useState<string | null>(null);
+  const [confirmDeletePlanId, setConfirmDeletePlanId] = useState<string | null>(null);
 
   const activeCount =
     cmsAnalytics?.kpis.activeSubscribers ??
@@ -236,9 +264,141 @@ export const CmsSubscriptionsModule: React.FC = () => {
     [cmsSubscriptions]
   );
 
+  const subscribersByPlan = useMemo(() => {
+    const map: Record<string, { active: number; total: number }> = {};
+    for (const sub of cmsSubscriptions) {
+      const pid = sub.plan?.id;
+      if (!pid) continue;
+      if (!map[pid]) map[pid] = { active: 0, total: 0 };
+      map[pid].total += 1;
+      if (sub.isActive) map[pid].active += 1;
+    }
+    return map;
+  }, [cmsSubscriptions]);
+
+  const resetForm = () => {
+    setEditingPlanId(null);
+    setName('');
+    setTagline('');
+    setMonthlyPrice('4');
+    setAnnualPrice('40');
+    setHighlighted(false);
+    setFeatures(['']);
+  };
+
+  const startEditPlan = (plan: SubscriptionPlan) => {
+    setEditingPlanId(plan.id);
+    setName(plan.name);
+    setTagline(plan.tagline || '');
+    setMonthlyPrice(String(plan.monthlyPrice));
+    setAnnualPrice(String(plan.annualPrice));
+    setHighlighted(Boolean(plan.highlighted));
+    setFeatures(plan.features.length > 0 ? [...plan.features] : ['']);
+    setConfirmDeletePlanId(null);
+    formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const handleFeatureChange = (index: number, value: string) => {
+    setFeatures((prev) => prev.map((item, idx) => (idx === index ? value : item)));
+  };
+
+  const handleAddFeatureRow = () => {
+    setFeatures((prev) => (prev.length >= 15 ? prev : [...prev, '']));
+  };
+
+  const handleRemoveFeatureRow = (index: number) => {
+    setFeatures((prev) => {
+      if (prev.length <= 1) return [''];
+      return prev.filter((_, idx) => idx !== index);
+    });
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!permissions.canManageSubscriptions || submitting) return;
+
+    const cleanName = name.trim();
+    if (!cleanName) {
+      pushToast('Veuillez saisir un nom pour la formule.', 'warning');
+      return;
+    }
+
+    const monthlyNum = Number(monthlyPrice);
+    const annualNum = Number(annualPrice);
+    if (
+      !Number.isFinite(monthlyNum) ||
+      !Number.isFinite(annualNum) ||
+      monthlyNum < 0 ||
+      annualNum < 0 ||
+      monthlyNum > 9999.99 ||
+      annualNum > 9999.99
+    ) {
+      pushToast('Les tarifs doivent être des montants valides entre 0 et 9 999,99 €.', 'warning');
+      return;
+    }
+
+    const cleanFeatures = features
+      .map((f) => f.trim())
+      .filter(Boolean)
+      .slice(0, 15);
+
+    const payload = {
+      name: cleanName,
+      tagline: tagline.trim(),
+      monthlyPrice: Math.round(monthlyNum * 100) / 100,
+      annualPrice: Math.round(annualNum * 100) / 100,
+      features: cleanFeatures,
+      highlighted,
+    };
+
+    setSubmitting(true);
+    try {
+      const ok = editingPlanId
+        ? await updateSubscriptionPlan(editingPlanId, payload)
+        : await createSubscriptionPlan(payload);
+      if (ok) {
+        resetForm();
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleToggleHighlight = async (plan: SubscriptionPlan) => {
+    if (!permissions.canManageSubscriptions || busyPlanId) return;
+    setBusyPlanId(plan.id);
+    try {
+      await updateSubscriptionPlan(plan.id, { highlighted: !plan.highlighted });
+    } finally {
+      setBusyPlanId(null);
+    }
+  };
+
+  const handleDeletePlan = async (planId: string) => {
+    if (!permissions.canManageSubscriptions || busyPlanId) return;
+    setBusyPlanId(planId);
+    try {
+      const ok = await deleteSubscriptionPlan(planId);
+      if (ok && editingPlanId === planId) {
+        resetForm();
+      }
+      setConfirmDeletePlanId(null);
+    } finally {
+      setBusyPlanId(null);
+    }
+  };
+
   return (
     <div className="space-y-6">
-      <h1 className="font-editorial text-3xl font-bold">Abonnements et lecteurs</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="font-editorial text-3xl font-bold">Abonnements et lecteurs</h1>
+          <p className="text-xs text-[#57534E] mt-1">
+            Configurez librement vos formules tarifaires, leurs avantages et la formule mise en avant sur le site public.
+          </p>
+        </div>
+      </div>
+
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
         <div className="p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36]">
           <p className="text-[#57534E]">Abonnés actifs</p>
@@ -260,17 +420,259 @@ export const CmsSubscriptionsModule: React.FC = () => {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-        {plans.map((plan) => (
-          <div key={plan.id} className="p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] text-xs space-y-2">
-            <h2 className="font-editorial text-xl font-bold">{plan.name}</h2>
-            <p className="tabular-nums font-semibold">
-              {plan.monthlyPrice} € / mois · {plan.annualPrice} € / an
-            </p>
-            <p className="text-[#57534E]">{plan.tagline}</p>
+      {permissions.canManageSubscriptions && (
+        <form
+          ref={formRef}
+          onSubmit={handleSubmit}
+          className="w-full p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-4 text-xs"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#E2DDD3] dark:border-[#262C36]">
+            <h2 className="font-editorial text-xl font-bold">
+              {editingPlanId ? 'Modifier la formule d’abonnement' : 'Créer une nouvelle formule d’abonnement'}
+            </h2>
+            {editingPlanId && (
+              <button
+                type="button"
+                onClick={resetForm}
+                className="inline-flex items-center gap-1 px-3 py-1.5 border border-[#D6CEBE] dark:border-[#2C333F] hover:border-[#102A43]"
+              >
+                <X className="w-3.5 h-3.5" /> Annuler la modification
+              </button>
+            )}
           </div>
-        ))}
-      </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+            <label className="space-y-1 block">
+              <span className="font-semibold text-[#57534E]">Nom de la formule *</span>
+              <input
+                type="text"
+                required
+                maxLength={100}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Ex. Numérique Essentiel"
+                className="w-full px-3 py-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+              />
+            </label>
+            <label className="space-y-1 block lg:col-span-1">
+              <span className="font-semibold text-[#57534E]">Accroche</span>
+              <input
+                type="text"
+                maxLength={240}
+                value={tagline}
+                onChange={(e) => setTagline(e.target.value)}
+                placeholder="Ex. L’essentiel de la rédaction au quotidien"
+                className="w-full px-3 py-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+              />
+            </label>
+            <label className="space-y-1 block">
+              <span className="font-semibold text-[#57534E]">Tarif mensuel (€) *</span>
+              <input
+                type="number"
+                required
+                min={0}
+                max={9999.99}
+                step="0.01"
+                value={monthlyPrice}
+                onChange={(e) => setMonthlyPrice(e.target.value)}
+                className="w-full px-3 py-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent tabular-nums"
+              />
+            </label>
+            <label className="space-y-1 block">
+              <span className="font-semibold text-[#57534E]">Tarif annuel (€) *</span>
+              <input
+                type="number"
+                required
+                min={0}
+                max={9999.99}
+                step="0.01"
+                value={annualPrice}
+                onChange={(e) => setAnnualPrice(e.target.value)}
+                className="w-full px-3 py-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent tabular-nums"
+              />
+            </label>
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-semibold text-[#57534E]">Avantages inclus ({features.length}/15)</span>
+              <button
+                type="button"
+                disabled={features.length >= 15}
+                onClick={handleAddFeatureRow}
+                className="inline-flex items-center gap-1 px-2.5 py-1 border border-[#D6CEBE] dark:border-[#2C333F] hover:border-[#102A43] disabled:opacity-50"
+              >
+                <Plus className="w-3.5 h-3.5" /> Ajouter un avantage
+              </button>
+            </div>
+            <div className="space-y-2">
+              {features.map((feat, idx) => (
+                <div key={`plan-feat-${idx}`} className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    maxLength={220}
+                    value={feat}
+                    onChange={(e) => handleFeatureChange(idx, e.target.value)}
+                    placeholder={`Avantage ${idx + 1} (ex. Accès illimité aux enquêtes et archives)`}
+                    className="flex-1 px-3 py-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+                  />
+                  <button
+                    type="button"
+                    aria-label="Retirer cette ligne"
+                    onClick={() => handleRemoveFeatureRow(idx)}
+                    className="p-2 border border-[#D6CEBE] dark:border-[#2C333F] text-[#57534E] hover:text-[#B91C1C] hover:border-[#B91C1C]"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#E2DDD3] dark:border-[#262C36]">
+            <label className="inline-flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={highlighted}
+                onChange={(e) => setHighlighted(e.target.checked)}
+              />
+              <span>Mettre cette formule en avant (« En vedette ») sur la page Abonnement</span>
+            </label>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="px-5 py-2 bg-[#102A43] text-white font-semibold hover:bg-[#163A5F] disabled:opacity-60"
+            >
+              {submitting
+                ? 'Enregistrement...'
+                : editingPlanId
+                  ? 'Enregistrer les modifications'
+                  : 'Créer la formule'}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {plans.length === 0 ? (
+        <div className="p-6 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] text-xs text-[#57534E]">
+          Aucune formule d’abonnement n’est configurée pour le moment. Utilisez le formulaire ci-dessus pour en créer une.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {plans.map((plan) => {
+            const counts = subscribersByPlan[plan.id] || { active: 0, total: 0 };
+            const isBusy = busyPlanId === plan.id;
+            const isConfirmingDelete = confirmDeletePlanId === plan.id;
+            return (
+              <div
+                key={plan.id}
+                className={`p-5 bg-white dark:bg-[#151921] border text-xs flex flex-col justify-between gap-4 ${
+                  plan.highlighted
+                    ? 'border-[#102A43] dark:border-sky-400'
+                    : 'border-[#E2DDD3] dark:border-[#262C36]'
+                }`}
+              >
+                <div className="space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <h2 className="font-editorial text-xl font-bold">{plan.name}</h2>
+                    {plan.highlighted && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#102A43] text-white text-[10px] font-semibold shrink-0">
+                        <Star className="w-3 h-3 fill-current" /> En vedette
+                      </span>
+                    )}
+                  </div>
+                  <p className="tabular-nums font-semibold text-sm">
+                    {formatNumberFr(plan.monthlyPrice, language)} € / mois ·{' '}
+                    {formatNumberFr(plan.annualPrice, language)} € / an
+                  </p>
+                  {plan.tagline && <p className="text-[#57534E]">{plan.tagline}</p>}
+                  {plan.features.length > 0 && (
+                    <ul className="pt-2 border-t border-[#E2DDD3] dark:border-[#262C36] space-y-1 text-[#57534E] dark:text-[#D1D5DB]">
+                      {plan.features.map((feat, idx) => (
+                        <li key={`${plan.id}-f-${idx}`} className="flex items-start gap-1.5">
+                          <span className="text-[#102A43] dark:text-sky-300 font-bold">·</span>
+                          <span>{feat}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <p className="text-[11px] text-[#57534E] pt-1">
+                    {counts.active} abonné(s) actif(s) · {counts.total} au total
+                  </p>
+                </div>
+
+                {permissions.canManageSubscriptions && (
+                  <div className="pt-3 border-t border-[#E2DDD3] dark:border-[#262C36] space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => startEditPlan(plan)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-[#D6CEBE] dark:border-[#2C333F] hover:border-[#102A43]"
+                      >
+                        <Edit3 className="w-3 h-3" /> Modifier
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void handleToggleHighlight(plan)}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1.5 border ${
+                          plan.highlighted
+                            ? 'border-[#102A43] bg-[#102A43] text-white'
+                            : 'border-[#D6CEBE] dark:border-[#2C333F] hover:border-[#102A43]'
+                        }`}
+                      >
+                        <Star className="w-3 h-3" />{' '}
+                        {plan.highlighted ? 'Retirer vedette' : 'Mettre en avant'}
+                      </button>
+                      {counts.total === 0 && !isConfirmingDelete && (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => setConfirmDeletePlanId(plan.id)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-[#B91C1C]/40 text-[#B91C1C] hover:bg-[#B91C1C] hover:text-white ml-auto"
+                        >
+                          <Trash2 className="w-3 h-3" /> Supprimer
+                        </button>
+                      )}
+                    </div>
+
+                    {counts.total > 0 && (
+                      <p className="text-[11px] text-[#57534E]">
+                        Formule liée à des abonnements lecteurs : modifiable, non supprimable.
+                      </p>
+                    )}
+
+                    {isConfirmingDelete && (
+                      <div className="flex items-center justify-between gap-2 p-2 bg-[#FEF2F2] dark:bg-[#2A1215] border border-[#B91C1C]/40">
+                        <span className="text-[#B91C1C] font-semibold">Supprimer « {plan.name} » ?</span>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => void handleDeletePlan(plan.id)}
+                            className="px-2.5 py-1 bg-[#B91C1C] text-white font-semibold"
+                          >
+                            {isBusy ? 'Suppression...' : 'Confirmer'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => setConfirmDeletePlanId(null)}
+                            className="px-2.5 py-1 border border-[#D6CEBE] dark:border-[#2C333F]"
+                          >
+                            Annuler
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       <div className="bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] overflow-x-auto">
         <table className="w-full text-left text-xs border-collapse">
@@ -1239,7 +1641,7 @@ export const CmsSettingsModule: React.FC = () => {
             <div className="space-y-2.5">
               <label className="block">
                 <span className="text-[#57534E] dark:text-[#9CA3AF] block mb-1 font-medium">
-                  Favicon (URL)
+                  Favicon de repli (URL)
                 </span>
                 <div className="flex items-center gap-2">
                   <input
@@ -1258,6 +1660,9 @@ export const CmsSettingsModule: React.FC = () => {
                   )}
                 </div>
               </label>
+              <p className="text-[11px] text-[#57534E] dark:text-[#9CA3AF]">
+                Le logo importé s’affiche automatiquement dans l’onglet du navigateur ; ce champ ou l’icône par défaut sert de repli si aucun logo n’est défini.
+              </p>
             </div>
           </div>
 

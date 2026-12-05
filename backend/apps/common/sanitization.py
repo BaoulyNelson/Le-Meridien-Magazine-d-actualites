@@ -29,6 +29,7 @@ ALLOWED_BLOCK_TYPES = {
     "subheading",
     "quote",
     "image",
+    "gallery",
     "callout",
     "list",
     "table",
@@ -148,6 +149,34 @@ def sanitize_and_validate_blocks(blocks: list) -> list:
                     "src": validate_safe_url(str(block.get("src", ""))),
                     "caption": sanitize_plain_text(str(block.get("caption", ""))),
                     "credit": sanitize_plain_text(str(block.get("credit", ""))),
+                }
+            )
+        elif btype == "gallery":
+            raw_images = block.get("images") or []
+            if not isinstance(raw_images, list):
+                raise serializers.ValidationError("La banque d'images doit contenir une liste de photos.")
+            clean_images = []
+            for img_idx, img in enumerate(raw_images[:30]):
+                if not isinstance(img, dict):
+                    continue
+                src = validate_safe_url(str(img.get("src", "")))
+                if not src:
+                    continue
+                img_id = sanitize_plain_text(str(img.get("id") or f"{bid}-img-{img_idx + 1}"))[:64]
+                clean_images.append(
+                    {
+                        "id": img_id,
+                        "src": src,
+                        "caption": sanitize_plain_text(str(img.get("caption", ""))),
+                        "credit": sanitize_plain_text(str(img.get("credit", ""))),
+                    }
+                )
+            cleaned_blocks.append(
+                {
+                    "id": bid,
+                    "type": "gallery",
+                    "title": sanitize_plain_text(str(block.get("title", ""))),
+                    "images": clean_images,
                 }
             )
         elif btype == "video":

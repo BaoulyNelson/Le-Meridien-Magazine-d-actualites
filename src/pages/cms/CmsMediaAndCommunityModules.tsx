@@ -1864,97 +1864,532 @@ export const CmsLiveModule: React.FC = () => {
 };
 
 /* 13. VIDÉOS, PODCASTS, GALERIES, SONDAGES & DOSSIERS */
+interface VideoDraftRow {
+  localId: string;
+  title: string;
+  category: CategorySlug;
+  duration: string;
+  authorName: string;
+  thumbnail: string;
+  videoUrl: string;
+  summary: string;
+  uploadingVideo: boolean;
+  uploadingThumb: boolean;
+  showMediaPicker: 'video' | 'image' | null;
+}
+
+interface PodcastDraftRow {
+  localId: string;
+  title: string;
+  series: string;
+  episodeNumber: number;
+  durationLabel: string;
+  durationSeconds: number;
+  hostName: string;
+  coverImage: string;
+  audioUrl: string;
+  summary: string;
+  uploadingAudio: boolean;
+  uploadingCover: boolean;
+  showMediaPicker: 'audio' | 'image' | null;
+}
+
+const RASTER_MIMES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+  'image/avif',
+]);
+
+function isSafeMultimediaUrl(url: string): boolean {
+  const trimmed = url.trim();
+  return /^(https?:\/\/|\/)/i.test(trimmed) && !trimmed.startsWith('//');
+}
+
+function formatSecondsToClock(totalSec: number): string {
+  const sec = Math.max(1, Math.round(totalSec));
+  const mins = Math.floor(sec / 60);
+  const rem = sec % 60;
+  return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+}
+
+async function extractVideoMetadataAndPoster(
+  file: File
+): Promise<{ durationText?: string; posterFile?: File }> {
+  return new Promise((resolve) => {
+    const objectUrl = URL.createObjectURL(file);
+    const video = document.createElement('video');
+    video.preload = 'metadata';
+    video.muted = true;
+    video.playsInline = true;
+    let settled = false;
+
+    const finish = (result: { durationText?: string; posterFile?: File }) => {
+      if (settled) return;
+      settled = true;
+      URL.revokeObjectURL(objectUrl);
+      video.removeAttribute('src');
+      resolve(result);
+    };
+
+    const timer = window.setTimeout(() => finish({}), 4000);
+
+    video.onloadedmetadata = () => {
+      const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
+      const durationText = duration > 0 ? formatSecondsToClock(duration) : undefined;
+      try {
+        video.currentTime = duration > 1 ? Math.min(1, duration / 3) : 0.1;
+      } catch {
+        window.clearTimeout(timer);
+        finish({ durationText });
+      }
+    };
+
+    video.onseeked = () => {
+      const durationText =
+        Number.isFinite(video.duration) && video.duration > 0
+          ? formatSecondsToClock(video.duration)
+          : undefined;
+      try {
+        const w = video.videoWidth || 640;
+        const h = video.videoHeight || 360;
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          window.clearTimeout(timer);
+          finish({ durationText });
+          return;
+        }
+        ctx.drawImage(video, 0, 0, w, h);
+        canvas.toBlob(
+          (blob) => {
+            window.clearTimeout(timer);
+            if (blob) {
+              const baseName = file.name.replace(/\.[^.]+$/, '') || 'miniature';
+              const posterFile = new File([blob], `${baseName}-miniature.jpg`, {
+                type: 'image/jpeg',
+              });
+              finish({ durationText, posterFile });
+            } else {
+              finish({ durationText });
+            }
+          },
+          'image/jpeg',
+          0.84
+        );
+      } catch {
+        window.clearTimeout(timer);
+        finish({ durationText });
+      }
+    };
+
+    video.onerror = () => {
+      window.clearTimeout(timer);
+      finish({});
+    };
+
+    video.src = objectUrl;
+  });
+}
+
+async function readAudioDuration(file: File): Promise<number | null> {
+  return new Promise((resolve) => {
+    const objectUrl = URL.createObjectURL(file);
+    const audio = document.createElement('audio');
+    audio.preload = 'metadata';
+    let settled = false;
+    const finish = (val: number | null) => {
+      if (settled) return;
+      settled = true;
+      URL.revokeObjectURL(objectUrl);
+      audio.removeAttribute('src');
+      resolve(val);
+    };
+    const timer = window.setTimeout(() => finish(null), 3000);
+    audio.onloadedmetadata = () => {
+      window.clearTimeout(timer);
+      finish(Number.isFinite(audio.duration) && audio.duration > 0 ? Math.round(audio.duration) : null);
+    };
+    audio.onerror = () => {
+      window.clearTimeout(timer);
+      finish(null);
+    };
+    audio.src = objectUrl;
+  });
+}
+
 export const CmsMultimediaModule: React.FC = () => {
   const {
     categories,
     settings,
     authUser,
     permissions,
+    media,
     videos,
     podcasts,
     galleries,
     dossiers,
     polls,
     createPoll,
+    togglePoll,
+    deletePoll,
     createVideo,
+    deleteVideo,
     createPodcast,
+    deletePodcast,
+    uploadMediaAsset,
+    pushToast,
   } = useEditorial();
+
+  const makeVideoDraft = (defaultCat?: CategorySlug): VideoDraftRow => ({
+    localId: `vid-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    title: '',
+    category: defaultCat || categories[0]?.slug || '',
+    duration: '04:30',
+    authorName: authUser?.fullName || 'Rédaction',
+    thumbnail: '',
+    videoUrl: '',
+    summary: '',
+    uploadingVideo: false,
+    uploadingThumb: false,
+    showMediaPicker: null,
+  });
+
+  const makePodcastDraft = (nextEpisode = 1): PodcastDraftRow => ({
+    localId: `pod-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    title: '',
+    series: `La Matinale — ${settings.magazineName}`,
+    episodeNumber: nextEpisode,
+    durationLabel: '12 min',
+    durationSeconds: 720,
+    hostName: authUser?.fullName || 'Rédaction',
+    coverImage: '',
+    audioUrl: '',
+    summary: '',
+    uploadingAudio: false,
+    uploadingCover: false,
+    showMediaPicker: null,
+  });
+
+  const [videoDrafts, setVideoDrafts] = useState<VideoDraftRow[]>(() => [makeVideoDraft()]);
+  const [podcastDrafts, setPodcastDrafts] = useState<PodcastDraftRow[]>(() => [
+    makePodcastDraft((podcasts[0]?.episodeNumber || 0) + 1),
+  ]);
+  const [savingVideos, setSavingVideos] = useState(false);
+  const [savingPodcasts, setSavingPodcasts] = useState(false);
+
   const [question, setQuestion] = useState('');
-  const [opt1, setOpt1] = useState('');
-  const [opt2, setOpt2] = useState('');
+  const [pollOptions, setPollOptions] = useState<string[]>(['', '']);
   const [cat, setCat] = useState<CategorySlug>(categories[0]?.slug || '');
-  const [catModalTarget, setCatModalTarget] = useState<'video' | 'poll' | null>(null);
+  const [savingPoll, setSavingPoll] = useState(false);
+  const [catModalTarget, setCatModalTarget] = useState<{ type: 'video'; rowId: string } | { type: 'poll' } | null>(null);
 
-  const [vidTitle, setVidTitle] = useState('');
-  const [vidCat, setVidCat] = useState<CategorySlug>(categories[0]?.slug || '');
-  const [vidDuration, setVidDuration] = useState('04:30');
-  const [vidAuthor, setVidAuthor] = useState(authUser?.fullName || 'Rédaction');
-  const [vidThumb, setVidThumb] = useState('');
-  const [vidUrl, setVidUrl] = useState('');
-  const [vidSummary, setVidSummary] = useState('');
-
-  const [podTitle, setPodTitle] = useState('');
-  const [podSeries, setPodSeries] = useState(`La Matinale — ${settings.magazineName}`);
-  const [podEp, setPodEp] = useState(1);
-  const [podDurationLabel, setPodDurationLabel] = useState('12 min');
-  const [podDurationSec, setPodDurationSec] = useState(720);
-  const [podHost, setPodHost] = useState(authUser?.fullName || 'Rédaction');
-  const [podCover, setPodCover] = useState('');
-  const [podAudioUrl, setPodAudioUrl] = useState('');
-  const [podSummary, setPodSummary] = useState('');
+  const imageAssets = useMemo(() => media.filter((m) => m.type === 'image'), [media]);
+  const videoAssets = useMemo(() => media.filter((m) => m.type === 'video'), [media]);
+  const audioAssets = useMemo(() => media.filter((m) => m.type === 'audio'), [media]);
 
   useEffect(() => {
-    if (categories.length > 0) {
-      if (!cat) setCat(categories[0].slug);
-      if (!vidCat) setVidCat(categories[0].slug);
+    if (categories.length === 0) return;
+    if (!cat) setCat(categories[0].slug);
+    setVideoDrafts((prev) =>
+      prev.map((row) => (row.category ? row : { ...row, category: categories[0].slug }))
+    );
+  }, [categories, cat]);
+
+  const updateVideoRow = (localId: string, patch: Partial<VideoDraftRow>) => {
+    setVideoDrafts((prev) => prev.map((r) => (r.localId === localId ? { ...r, ...patch } : r)));
+  };
+
+  const updatePodcastRow = (localId: string, patch: Partial<PodcastDraftRow>) => {
+    setPodcastDrafts((prev) => prev.map((r) => (r.localId === localId ? { ...r, ...patch } : r)));
+  };
+
+  const handleVideoFileUpload = async (rowId: string, file: File | null) => {
+    if (!file) return;
+    const ext = getFileExtension(file.name);
+    if (BLOCKED_EXTENSIONS.has(ext)) {
+      pushToast('Ce type de fichier n’est pas autorisé.', 'warning');
+      return;
     }
-  }, [categories, cat, vidCat]);
+    if (!file.type.startsWith('video/')) {
+      pushToast('Veuillez importer un fichier vidéo valide (MP4, WebM, MOV...).', 'warning');
+      return;
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      pushToast('Le fichier vidéo dépasse la taille maximale de 25 Mo.', 'warning');
+      return;
+    }
 
-  const handleCreatePoll = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!question.trim() || !opt1.trim() || !opt2.trim() || !cat) return;
-    void createPoll(question.trim(), cat, [opt1.trim(), opt2.trim()]);
-    setQuestion('');
-    setOpt1('');
-    setOpt2('');
+    const rowSnapshot = videoDrafts.find((r) => r.localId === rowId);
+    updateVideoRow(rowId, { uploadingVideo: true });
+    try {
+      const created = await uploadMediaAsset({
+        title: rowSnapshot?.title.trim() || file.name.replace(/\.[^.]+$/, '') || 'Vidéo',
+        assetType: 'video',
+        caption: '',
+        credit: rowSnapshot?.authorName || '',
+        file,
+      });
+      if (!created?.url) return;
+
+      const meta = await extractVideoMetadataAndPoster(file);
+      let uploadedThumbUrl = '';
+      if (!rowSnapshot?.thumbnail && meta.posterFile) {
+        const thumbAsset = await uploadMediaAsset({
+          title: `${created.title} (miniature)`,
+          assetType: 'image',
+          caption: '',
+          credit: '',
+          file: meta.posterFile,
+        });
+        if (thumbAsset?.url) uploadedThumbUrl = thumbAsset.url;
+      }
+
+      setVideoDrafts((prev) =>
+        prev.map((r) =>
+          r.localId !== rowId
+            ? r
+            : {
+                ...r,
+                videoUrl: created.url,
+                title: r.title.trim() ? r.title : file.name.replace(/\.[^.]+$/, ''),
+                duration: meta.durationText && (!r.duration || r.duration === '04:30') ? meta.durationText : r.duration,
+                thumbnail: r.thumbnail || uploadedThumbUrl,
+              }
+        )
+      );
+      pushToast('Vidéo téléversée dans la médiathèque.', 'success');
+    } finally {
+      updateVideoRow(rowId, { uploadingVideo: false });
+    }
   };
 
-  const handleCreateVideo = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!vidTitle.trim() || !vidThumb.trim() || !vidCat) return;
-    void createVideo({
-      title: vidTitle.trim(),
-      category: vidCat,
-      duration: vidDuration.trim() || '04:30',
-      thumbnail: vidThumb.trim(),
-      videoUrl: vidUrl.trim(),
-      summary: vidSummary.trim() || vidTitle.trim(),
-      authorName: vidAuthor.trim() || 'Rédaction',
-    });
-    setVidTitle('');
-    setVidThumb('');
-    setVidUrl('');
-    setVidSummary('');
+  const handleVideoThumbUpload = async (rowId: string, file: File | null) => {
+    if (!file) return;
+    const lowerName = file.name.toLowerCase();
+    if (!RASTER_MIMES.has(file.type) || lowerName.endsWith('.svg') || lowerName.endsWith('.svgz')) {
+      pushToast('Format miniature non pris en charge (PNG, JPG, WebP, GIF, AVIF).', 'warning');
+      return;
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      pushToast('La miniature dépasse 25 Mo.', 'warning');
+      return;
+    }
+    updateVideoRow(rowId, { uploadingThumb: true });
+    try {
+      const created = await uploadMediaAsset({
+        title: file.name.replace(/\.[^.]+$/, '') || 'Miniature vidéo',
+        assetType: 'image',
+        caption: '',
+        credit: '',
+        file,
+      });
+      if (created?.url) {
+        updateVideoRow(rowId, { thumbnail: created.url });
+      }
+    } finally {
+      updateVideoRow(rowId, { uploadingThumb: false });
+    }
   };
 
-  const handleCreatePodcast = (e: React.FormEvent) => {
+  const handleAudioFileUpload = async (rowId: string, file: File | null) => {
+    if (!file) return;
+    const ext = getFileExtension(file.name);
+    if (BLOCKED_EXTENSIONS.has(ext)) {
+      pushToast('Ce type de fichier n’est pas autorisé.', 'warning');
+      return;
+    }
+    if (!file.type.startsWith('audio/')) {
+      pushToast('Veuillez importer un fichier audio valide (MP3, OGG, WAV, M4A...).', 'warning');
+      return;
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      pushToast('Le fichier audio dépasse la taille maximale de 25 Mo.', 'warning');
+      return;
+    }
+
+    const rowSnapshot = podcastDrafts.find((r) => r.localId === rowId);
+    updatePodcastRow(rowId, { uploadingAudio: true });
+    try {
+      const created = await uploadMediaAsset({
+        title: rowSnapshot?.title.trim() || file.name.replace(/\.[^.]+$/, '') || 'Podcast',
+        assetType: 'audio',
+        caption: '',
+        credit: rowSnapshot?.hostName || '',
+        file,
+      });
+      if (!created?.url) return;
+
+      const sec = await readAudioDuration(file);
+      setPodcastDrafts((prev) =>
+        prev.map((r) =>
+          r.localId !== rowId
+            ? r
+            : {
+                ...r,
+                audioUrl: created.url,
+                title: r.title.trim() ? r.title : file.name.replace(/\.[^.]+$/, ''),
+                durationSeconds: sec || r.durationSeconds,
+                durationLabel: sec ? `${Math.max(1, Math.round(sec / 60))} min` : r.durationLabel,
+              }
+        )
+      );
+      pushToast('Fichier audio téléversé dans la médiathèque.', 'success');
+    } finally {
+      updatePodcastRow(rowId, { uploadingAudio: false });
+    }
+  };
+
+  const handlePodcastCoverUpload = async (rowId: string, file: File | null) => {
+    if (!file) return;
+    const lowerName = file.name.toLowerCase();
+    if (!RASTER_MIMES.has(file.type) || lowerName.endsWith('.svg') || lowerName.endsWith('.svgz')) {
+      pushToast('Format pochette non pris en charge (PNG, JPG, WebP, GIF, AVIF).', 'warning');
+      return;
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      pushToast('La pochette dépasse 25 Mo.', 'warning');
+      return;
+    }
+    updatePodcastRow(rowId, { uploadingCover: true });
+    try {
+      const created = await uploadMediaAsset({
+        title: file.name.replace(/\.[^.]+$/, '') || 'Pochette podcast',
+        assetType: 'image',
+        caption: '',
+        credit: '',
+        file,
+      });
+      if (created?.url) {
+        updatePodcastRow(rowId, { coverImage: created.url });
+      }
+    } finally {
+      updatePodcastRow(rowId, { uploadingCover: false });
+    }
+  };
+
+  const handleSubmitVideos = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!podTitle.trim() || !podCover.trim()) return;
-    void createPodcast({
-      title: podTitle.trim(),
-      series: podSeries.trim() || settings.magazineName,
-      episodeNumber: Math.max(1, Number(podEp) || 1),
-      durationSeconds: Math.max(30, Number(podDurationSec) || 600),
-      durationLabel: podDurationLabel.trim() || '10 min',
-      coverImage: podCover.trim(),
-      audioUrl: podAudioUrl.trim(),
-      hostName: podHost.trim() || 'Rédaction',
-      summary: podSummary.trim() || podTitle.trim(),
-    });
-    setPodTitle('');
-    setPodCover('');
-    setPodAudioUrl('');
-    setPodSummary('');
+    for (let i = 0; i < videoDrafts.length; i += 1) {
+      const row = videoDrafts[i];
+      if (row.title.trim().length < 3) {
+        pushToast(`Ligne vidéo #${i + 1} : le titre doit contenir au moins 3 caractères.`, 'warning');
+        return;
+      }
+      if (!row.category) {
+        pushToast(`Ligne vidéo #${i + 1} : sélectionnez une rubrique.`, 'warning');
+        return;
+      }
+      if (!row.thumbnail.trim() || !isSafeMultimediaUrl(row.thumbnail)) {
+        pushToast(`Ligne vidéo #${i + 1} : importez ou renseignez une miniature valide.`, 'warning');
+        return;
+      }
+      if (row.videoUrl.trim() && !isSafeMultimediaUrl(row.videoUrl)) {
+        pushToast(`Ligne vidéo #${i + 1} : l’URL vidéo doit commencer par https:// ou /media/.`, 'warning');
+        return;
+      }
+    }
+
+    setSavingVideos(true);
+    try {
+      const remaining: VideoDraftRow[] = [];
+      for (const row of videoDrafts) {
+        const ok = await createVideo({
+          title: row.title.trim(),
+          category: row.category,
+          duration: row.duration.trim() || '04:30',
+          thumbnail: row.thumbnail.trim(),
+          videoUrl: row.videoUrl.trim(),
+          summary: row.summary.trim() || row.title.trim(),
+          authorName: row.authorName.trim() || 'Rédaction',
+        });
+        if (!ok) remaining.push(row);
+      }
+      setVideoDrafts(remaining.length > 0 ? remaining : [makeVideoDraft(videoDrafts[0]?.category)]);
+    } finally {
+      setSavingVideos(false);
+    }
+  };
+
+  const handleSubmitPodcasts = async (e: React.FormEvent) => {
+    e.preventDefault();
+    for (let i = 0; i < podcastDrafts.length; i += 1) {
+      const row = podcastDrafts[i];
+      if (row.title.trim().length < 3) {
+        pushToast(`Ligne podcast #${i + 1} : le titre doit contenir au moins 3 caractères.`, 'warning');
+        return;
+      }
+      if (!row.coverImage.trim() || !isSafeMultimediaUrl(row.coverImage)) {
+        pushToast(`Ligne podcast #${i + 1} : importez ou renseignez une pochette valide.`, 'warning');
+        return;
+      }
+      if (row.audioUrl.trim() && !isSafeMultimediaUrl(row.audioUrl)) {
+        pushToast(`Ligne podcast #${i + 1} : l’URL audio doit commencer par https:// ou /media/.`, 'warning');
+        return;
+      }
+    }
+
+    setSavingPodcasts(true);
+    try {
+      const remaining: PodcastDraftRow[] = [];
+      for (const row of podcastDrafts) {
+        const ok = await createPodcast({
+          title: row.title.trim(),
+          series: row.series.trim() || settings.magazineName,
+          episodeNumber: Math.max(1, Number(row.episodeNumber) || 1),
+          durationSeconds: Math.max(30, Number(row.durationSeconds) || 600),
+          durationLabel: row.durationLabel.trim() || '10 min',
+          coverImage: row.coverImage.trim(),
+          audioUrl: row.audioUrl.trim(),
+          hostName: row.hostName.trim() || 'Rédaction',
+          summary: row.summary.trim() || row.title.trim(),
+        });
+        if (!ok) remaining.push(row);
+      }
+      setPodcastDrafts(
+        remaining.length > 0
+          ? remaining
+          : [makePodcastDraft((podcastDrafts[podcastDrafts.length - 1]?.episodeNumber || 1) + 1)]
+      );
+    } finally {
+      setSavingPodcasts(false);
+    }
+  };
+
+  const handleCreatePoll = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!permissions.canPublish) {
+      pushToast('Seuls les éditeurs en chef ou administrateurs peuvent activer un sondage.', 'warning');
+      return;
+    }
+    const cleanQuestion = question.trim();
+    const cleanOptions = pollOptions.map((o) => o.trim()).filter(Boolean);
+    if (cleanQuestion.length < 5) {
+      pushToast('La question du sondage doit contenir au moins 5 caractères.', 'warning');
+      return;
+    }
+    if (cleanOptions.length < 2) {
+      pushToast('Veuillez saisir au moins 2 réponses valides pour le sondage.', 'warning');
+      return;
+    }
+    if (!cat) {
+      pushToast('Veuillez sélectionner une rubrique pour le sondage.', 'warning');
+      return;
+    }
+
+    setSavingPoll(true);
+    try {
+      const ok = await createPoll(cleanQuestion, cat, cleanOptions);
+      if (ok) {
+        setQuestion('');
+        setPollOptions(['', '']);
+      }
+    } finally {
+      setSavingPoll(false);
+    }
   };
 
   return (
@@ -1984,23 +2419,689 @@ export const CmsMultimediaModule: React.FC = () => {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <form onSubmit={handleCreateVideo} className="p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-3 text-xs">
-          <h2 className="font-editorial text-xl font-bold">Publier une vidéo</h2>
+      {/* SECTION VIDÉOS */}
+      <section className="space-y-4">
+        <form
+          onSubmit={handleSubmitVideos}
+          className="p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-4 text-xs"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-editorial text-xl font-bold flex items-center gap-2">
+              <Film className="w-5 h-5 text-[#102A43] dark:text-sky-300" />
+              <span>Publier des vidéos (fichier local ou URL)</span>
+            </h2>
+            <button
+              type="button"
+              onClick={() =>
+                setVideoDrafts((prev) => [
+                  ...prev,
+                  makeVideoDraft(prev[prev.length - 1]?.category || categories[0]?.slug),
+                ])
+              }
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#D6CEBE] dark:border-[#2C333F] hover:border-[#102A43] font-semibold"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Ajouter une ligne</span>
+            </button>
+          </div>
+
+          <div className="space-y-4">
+            {videoDrafts.map((row, idx) => (
+              <div
+                key={row.localId}
+                className="p-4 bg-[#FAF8F4] dark:bg-[#0D1014] border border-[#E2DDD3] dark:border-[#262C36] space-y-3"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold uppercase tracking-wider text-[11px] text-[#57534E]">
+                    Ligne vidéo #{idx + 1}
+                  </span>
+                  {videoDrafts.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setVideoDrafts((prev) => prev.filter((item) => item.localId !== row.localId))
+                      }
+                      className="inline-flex items-center gap-1 text-[#B91C1C] hover:underline font-semibold"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      <span>Retirer</span>
+                    </button>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                  <input
+                    type="text"
+                    required
+                    value={row.title}
+                    onChange={(e) => updateVideoRow(row.localId, { title: e.target.value })}
+                    placeholder="Titre du reportage vidéo (min. 3 caractères)"
+                    className="w-full p-2 bg-white dark:bg-[#151921] border border-[#D6CEBE] dark:border-[#2C333F]"
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="flex items-center gap-1">
+                      <select
+                        value={row.category}
+                        onChange={(e) =>
+                          updateVideoRow(row.localId, { category: e.target.value as CategorySlug })
+                        }
+                        className="flex-1 p-2 bg-white dark:bg-[#151921] border border-[#D6CEBE] dark:border-[#2C333F]"
+                      >
+                        {categories.length === 0 && <option value="">— Aucune rubrique —</option>}
+                        {categories.map((c) => (
+                          <option key={c.slug} value={c.slug}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                      {permissions.canPublish && (
+                        <button
+                          type="button"
+                          onClick={() => setCatModalTarget({ type: 'video', rowId: row.localId })}
+                          title="Créer une nouvelle rubrique"
+                          aria-label="Créer une nouvelle rubrique"
+                          className="p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-white dark:bg-[#151921] hover:border-[#102A43]"
+                        >
+                          <Plus className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      type="text"
+                      value={row.duration}
+                      onChange={(e) => updateVideoRow(row.localId, { duration: e.target.value })}
+                      placeholder="Durée (ex. 04:30)"
+                      className="p-2 bg-white dark:bg-[#151921] border border-[#D6CEBE] dark:border-[#2C333F]"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {/* Source vidéo (Upload + URL + Médiathèque) */}
+                  <div className="p-3 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold flex items-center gap-1.5">
+                        <Film className="w-3.5 h-3.5" />
+                        <span>Fichier ou URL vidéo</span>
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <label className="cursor-pointer px-2.5 py-1 bg-[#102A43] text-white font-semibold inline-flex items-center gap-1">
+                          <Upload className="w-3 h-3" />
+                          <span>{row.uploadingVideo ? 'Upload...' : 'Importer vidéo'}</span>
+                          <input
+                            type="file"
+                            accept="video/mp4,video/webm,video/quicktime,video/*"
+                            disabled={row.uploadingVideo}
+                            onChange={(e) => {
+                              const file = e.target.files?.[0] || null;
+                              e.currentTarget.value = '';
+                              void handleVideoFileUpload(row.localId, file);
+                            }}
+                            className="hidden"
+                          />
+                        </label>
+                        {videoAssets.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateVideoRow(row.localId, {
+                                showMediaPicker: row.showMediaPicker === 'video' ? null : 'video',
+                              })
+                            }
+                            className="px-2 py-1 border border-[#D6CEBE] dark:border-[#2C333F]"
+                          >
+                            Médiathèque
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <input
+                      type="text"
+                      value={row.videoUrl}
+                      onChange={(e) => updateVideoRow(row.localId, { videoUrl: e.target.value })}
+                      placeholder="URL vidéo (https://... ou /media/... après import)"
+                      className="w-full p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+                    />
+                    {row.showMediaPicker === 'video' && (
+                      <div className="max-h-28 overflow-y-auto border border-[#E2DDD3] dark:border-[#262C36] divide-y divide-[#E2DDD3] dark:divide-[#262C36]">
+                        {videoAssets.map((asset) => (
+                          <button
+                            key={asset.id}
+                            type="button"
+                            onClick={() =>
+                              updateVideoRow(row.localId, {
+                                videoUrl: asset.url,
+                                showMediaPicker: null,
+                              })
+                            }
+                            className="w-full text-left px-2 py-1.5 hover:bg-[#FAF8F4] dark:hover:bg-[#1B2028] truncate"
+                          >
+                            {asset.title} · {asset.url}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Miniature vidéo (Upload + URL + Médiathèque) */}
+                  <div className="p-3 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold flex items-center gap-1.5">
+                        <ImageIcon className="w-3.5 h-3.5" />
+                        <span>Miniature *</span>
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <label className="cursor-pointer px-2.5 py-1 border border-[#102A43] text-[#102A43] dark:text-sky-300 font-semibold inline-flex items-center gap-1">
+                          <Upload className="w-3 h-3" />
+                          <span>{row.uploadingThumb ? 'Upload...' : 'Importer image'}</span>
+                          <input
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+                            disabled={row.uploadingThumb}
+                            onChange={(e) => {
+                              const file = e.target.files?.[0] || null;
+                              e.currentTarget.value = '';
+                              void handleVideoThumbUpload(row.localId, file);
+                            }}
+                            className="hidden"
+                          />
+                        </label>
+                        {imageAssets.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateVideoRow(row.localId, {
+                                showMediaPicker: row.showMediaPicker === 'image' ? null : 'image',
+                              })
+                            }
+                            className="px-2 py-1 border border-[#D6CEBE] dark:border-[#2C333F]"
+                          >
+                            Médiathèque
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {row.thumbnail && isSafeMultimediaUrl(row.thumbnail) && (
+                        <img
+                          src={row.thumbnail}
+                          alt="Miniature"
+                          className="w-12 h-8 object-cover border border-[#E2DDD3] dark:border-[#262C36] shrink-0"
+                        />
+                      )}
+                      <input
+                        type="text"
+                        required
+                        value={row.thumbnail}
+                        onChange={(e) => updateVideoRow(row.localId, { thumbnail: e.target.value })}
+                        placeholder="URL miniature (auto-extraite ou https://... /media/...)"
+                        className="flex-1 p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+                      />
+                    </div>
+                    {row.showMediaPicker === 'image' && (
+                      <div className="grid grid-cols-5 gap-1.5 max-h-28 overflow-y-auto p-1 border border-[#E2DDD3] dark:border-[#262C36]">
+                        {imageAssets.map((asset) => (
+                          <button
+                            key={asset.id}
+                            type="button"
+                            onClick={() =>
+                              updateVideoRow(row.localId, {
+                                thumbnail: asset.url,
+                                showMediaPicker: null,
+                              })
+                            }
+                            className="border border-[#E2DDD3] dark:border-[#262C36] overflow-hidden"
+                          >
+                            <EditorialImage src={asset.url} alt={asset.title} aspectClass="aspect-video" />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                  <input
+                    type="text"
+                    value={row.authorName}
+                    onChange={(e) => updateVideoRow(row.localId, { authorName: e.target.value })}
+                    placeholder="Réalisateur / Journaliste"
+                    className="p-2 bg-white dark:bg-[#151921] border border-[#D6CEBE] dark:border-[#2C333F]"
+                  />
+                  <input
+                    type="text"
+                    value={row.summary}
+                    onChange={(e) => updateVideoRow(row.localId, { summary: e.target.value })}
+                    placeholder="Résumé court"
+                    className="p-2 bg-white dark:bg-[#151921] border border-[#D6CEBE] dark:border-[#2C333F]"
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <button
+            type="submit"
+            disabled={savingVideos}
+            className="px-4 py-2 bg-[#102A43] text-white font-semibold disabled:opacity-50"
+          >
+            {savingVideos
+              ? 'Publication en cours...'
+              : videoDrafts.length > 1
+              ? `Publier les ${videoDrafts.length} vidéos`
+              : 'Ajouter la vidéo'}
+          </button>
+        </form>
+
+        {videos.length > 0 && (
+          <div className="p-4 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-3 text-xs">
+            <h3 className="font-semibold uppercase tracking-wider text-[#57534E]">
+              Vidéos publiées ({videos.length})
+            </h3>
+            <div className="divide-y divide-[#E2DDD3] dark:divide-[#262C36]">
+              {videos.map((v) => (
+                <div key={v.id} className="py-2.5 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-16 h-10 shrink-0 overflow-hidden bg-[#EFECE5] dark:bg-[#1B2028]">
+                      <EditorialImage src={v.thumbnail} alt={v.title} aspectClass="aspect-video" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-semibold truncate">{v.title}</p>
+                      <p className="text-[#57534E] dark:text-[#9CA3AF]">
+                        {v.category} · {v.duration} · {v.authorName}
+                        {v.videoUrl ? ' · Média prêt' : ''}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void deleteVideo(v.id)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 border border-[#E2DDD3] dark:border-[#262C36] text-[#B91C1C] hover:bg-[#FEF2F2] dark:hover:bg-red-950/30 shrink-0"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Retirer</span>
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* SECTION PODCASTS */}
+      <section className="space-y-4">
+        <form
+          onSubmit={handleSubmitPodcasts}
+          className="p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-4 text-xs"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-editorial text-xl font-bold flex items-center gap-2">
+              <Music className="w-5 h-5 text-[#102A43] dark:text-sky-300" />
+              <span>Publier des épisodes de podcast (audio local ou URL)</span>
+            </h2>
+            <button
+              type="button"
+              onClick={() =>
+                setPodcastDrafts((prev) => [
+                  ...prev,
+                  makePodcastDraft((prev[prev.length - 1]?.episodeNumber || 0) + 1),
+                ])
+              }
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#D6CEBE] dark:border-[#2C333F] hover:border-[#102A43] font-semibold"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Ajouter une ligne</span>
+            </button>
+          </div>
+
+          <div className="space-y-4">
+            {podcastDrafts.map((row, idx) => (
+              <div
+                key={row.localId}
+                className="p-4 bg-[#FAF8F4] dark:bg-[#0D1014] border border-[#E2DDD3] dark:border-[#262C36] space-y-3"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold uppercase tracking-wider text-[11px] text-[#57534E]">
+                    Ligne podcast #{idx + 1}
+                  </span>
+                  {podcastDrafts.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPodcastDrafts((prev) => prev.filter((item) => item.localId !== row.localId))
+                      }
+                      className="inline-flex items-center gap-1 text-[#B91C1C] hover:underline font-semibold"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      <span>Retirer</span>
+                    </button>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
+                  <input
+                    type="text"
+                    required
+                    value={row.title}
+                    onChange={(e) => updatePodcastRow(row.localId, { title: e.target.value })}
+                    placeholder="Titre de l’épisode (min. 3 caractères)"
+                    className="md:col-span-2 p-2 bg-white dark:bg-[#151921] border border-[#D6CEBE] dark:border-[#2C333F]"
+                  />
+                  <input
+                    type="text"
+                    value={row.series}
+                    onChange={(e) => updatePodcastRow(row.localId, { series: e.target.value })}
+                    placeholder="Série"
+                    className="p-2 bg-white dark:bg-[#151921] border border-[#D6CEBE] dark:border-[#2C333F]"
+                  />
+                  <input
+                    type="number"
+                    min={1}
+                    value={row.episodeNumber}
+                    onChange={(e) =>
+                      updatePodcastRow(row.localId, { episodeNumber: Number(e.target.value) })
+                    }
+                    placeholder="N° ép."
+                    className="p-2 bg-white dark:bg-[#151921] border border-[#D6CEBE] dark:border-[#2C333F]"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {/* Fichier audio */}
+                  <div className="p-3 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold flex items-center gap-1.5">
+                        <Music className="w-3.5 h-3.5" />
+                        <span>Fichier ou URL audio</span>
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <label className="cursor-pointer px-2.5 py-1 bg-[#102A43] text-white font-semibold inline-flex items-center gap-1">
+                          <Upload className="w-3 h-3" />
+                          <span>{row.uploadingAudio ? 'Upload...' : 'Importer audio'}</span>
+                          <input
+                            type="file"
+                            accept="audio/*"
+                            disabled={row.uploadingAudio}
+                            onChange={(e) => {
+                              const file = e.target.files?.[0] || null;
+                              e.currentTarget.value = '';
+                              void handleAudioFileUpload(row.localId, file);
+                            }}
+                            className="hidden"
+                          />
+                        </label>
+                        {audioAssets.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updatePodcastRow(row.localId, {
+                                showMediaPicker: row.showMediaPicker === 'audio' ? null : 'audio',
+                              })
+                            }
+                            className="px-2 py-1 border border-[#D6CEBE] dark:border-[#2C333F]"
+                          >
+                            Médiathèque
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <input
+                      type="text"
+                      value={row.audioUrl}
+                      onChange={(e) => updatePodcastRow(row.localId, { audioUrl: e.target.value })}
+                      placeholder="URL audio MP3/OGG/WAV (ou après import)"
+                      className="w-full p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+                    />
+                    {row.showMediaPicker === 'audio' && (
+                      <div className="max-h-28 overflow-y-auto border border-[#E2DDD3] dark:border-[#262C36] divide-y divide-[#E2DDD3] dark:divide-[#262C36]">
+                        {audioAssets.map((asset) => (
+                          <button
+                            key={asset.id}
+                            type="button"
+                            onClick={() =>
+                              updatePodcastRow(row.localId, {
+                                audioUrl: asset.url,
+                                showMediaPicker: null,
+                              })
+                            }
+                            className="w-full text-left px-2 py-1.5 hover:bg-[#FAF8F4] dark:hover:bg-[#1B2028] truncate"
+                          >
+                            {asset.title} · {asset.url}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Pochette podcast */}
+                  <div className="p-3 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold flex items-center gap-1.5">
+                        <ImageIcon className="w-3.5 h-3.5" />
+                        <span>Pochette *</span>
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <label className="cursor-pointer px-2.5 py-1 border border-[#102A43] text-[#102A43] dark:text-sky-300 font-semibold inline-flex items-center gap-1">
+                          <Upload className="w-3 h-3" />
+                          <span>{row.uploadingCover ? 'Upload...' : 'Importer pochette'}</span>
+                          <input
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+                            disabled={row.uploadingCover}
+                            onChange={(e) => {
+                              const file = e.target.files?.[0] || null;
+                              e.currentTarget.value = '';
+                              void handlePodcastCoverUpload(row.localId, file);
+                            }}
+                            className="hidden"
+                          />
+                        </label>
+                        {imageAssets.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updatePodcastRow(row.localId, {
+                                showMediaPicker: row.showMediaPicker === 'image' ? null : 'image',
+                              })
+                            }
+                            className="px-2 py-1 border border-[#D6CEBE] dark:border-[#2C333F]"
+                          >
+                            Médiathèque
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {row.coverImage && isSafeMultimediaUrl(row.coverImage) && (
+                        <img
+                          src={row.coverImage}
+                          alt="Pochette"
+                          className="w-10 h-10 object-cover border border-[#E2DDD3] dark:border-[#262C36] shrink-0"
+                        />
+                      )}
+                      <input
+                        type="text"
+                        required
+                        value={row.coverImage}
+                        onChange={(e) => updatePodcastRow(row.localId, { coverImage: e.target.value })}
+                        placeholder="URL pochette (https://... ou /media/...)"
+                        className="flex-1 p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+                      />
+                    </div>
+                    {row.showMediaPicker === 'image' && (
+                      <div className="grid grid-cols-5 gap-1.5 max-h-28 overflow-y-auto p-1 border border-[#E2DDD3] dark:border-[#262C36]">
+                        {imageAssets.map((asset) => (
+                          <button
+                            key={asset.id}
+                            type="button"
+                            onClick={() =>
+                              updatePodcastRow(row.localId, {
+                                coverImage: asset.url,
+                                showMediaPicker: null,
+                              })
+                            }
+                            className="border border-[#E2DDD3] dark:border-[#262C36] overflow-hidden"
+                          >
+                            <EditorialImage src={asset.url} alt={asset.title} aspectClass="aspect-square" />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                  <input
+                    type="text"
+                    value={row.durationLabel}
+                    onChange={(e) => updatePodcastRow(row.localId, { durationLabel: e.target.value })}
+                    placeholder="Libellé durée (ex. 12 min)"
+                    className="p-2 bg-white dark:bg-[#151921] border border-[#D6CEBE] dark:border-[#2C333F]"
+                  />
+                  <input
+                    type="number"
+                    min={30}
+                    value={row.durationSeconds}
+                    onChange={(e) =>
+                      updatePodcastRow(row.localId, { durationSeconds: Number(e.target.value) })
+                    }
+                    placeholder="Durée (sec)"
+                    className="p-2 bg-white dark:bg-[#151921] border border-[#D6CEBE] dark:border-[#2C333F]"
+                  />
+                  <input
+                    type="text"
+                    value={row.hostName}
+                    onChange={(e) => updatePodcastRow(row.localId, { hostName: e.target.value })}
+                    placeholder="Présentateur / Journaliste"
+                    className="p-2 bg-white dark:bg-[#151921] border border-[#D6CEBE] dark:border-[#2C333F]"
+                  />
+                  <input
+                    type="text"
+                    value={row.summary}
+                    onChange={(e) => updatePodcastRow(row.localId, { summary: e.target.value })}
+                    placeholder="Résumé de l’épisode"
+                    className="p-2 bg-white dark:bg-[#151921] border border-[#D6CEBE] dark:border-[#2C333F]"
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <button
+            type="submit"
+            disabled={savingPodcasts}
+            className="px-4 py-2 bg-[#102A43] text-white font-semibold disabled:opacity-50"
+          >
+            {savingPodcasts
+              ? 'Publication en cours...'
+              : podcastDrafts.length > 1
+              ? `Publier les ${podcastDrafts.length} podcasts`
+              : 'Ajouter le podcast'}
+          </button>
+        </form>
+
+        {podcasts.length > 0 && (
+          <div className="p-4 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-3 text-xs">
+            <h3 className="font-semibold uppercase tracking-wider text-[#57534E]">
+              Podcasts publiés ({podcasts.length})
+            </h3>
+            <div className="divide-y divide-[#E2DDD3] dark:divide-[#262C36]">
+              {podcasts.map((p) => (
+                <div key={p.id} className="py-2.5 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-11 h-11 shrink-0 overflow-hidden bg-[#EFECE5] dark:bg-[#1B2028]">
+                      <EditorialImage src={p.coverImage} alt={p.title} aspectClass="aspect-square" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-semibold truncate">{p.title}</p>
+                      <p className="text-[#57534E] dark:text-[#9CA3AF]">
+                        {p.series} · Ép. {p.episodeNumber} · {p.durationLabel} · {p.hostName}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void deletePodcast(p.id)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 border border-[#E2DDD3] dark:border-[#262C36] text-[#B91C1C] hover:bg-[#FEF2F2] dark:hover:bg-red-950/30 shrink-0"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Retirer</span>
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* SECTION SONDAGES EN UNE */}
+      <section className="space-y-4">
+        <form
+          onSubmit={handleCreatePoll}
+          className="p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-3 text-xs w-full"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-editorial text-xl font-bold flex items-center gap-2">
+              <Plus className="w-4 h-4" />
+              <span>Publier un nouveau sondage en Une</span>
+            </h2>
+            <button
+              type="button"
+              disabled={pollOptions.length >= 6}
+              onClick={() => setPollOptions((prev) => (prev.length >= 6 ? prev : [...prev, '']))}
+              className="inline-flex items-center gap-1 px-2.5 py-1 border border-[#D6CEBE] dark:border-[#2C333F] hover:border-[#102A43] disabled:opacity-40 font-semibold"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Ajouter une option ({pollOptions.length}/6)</span>
+            </button>
+          </div>
+
+          {!permissions.canPublish && (
+            <p className="p-2.5 bg-[#FEF3C7] dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200">
+              Votre rôle actuel ne dispose pas des droits de publication pour activer ou modifier les sondages.
+            </p>
+          )}
+
           <input
             type="text"
-            required
-            value={vidTitle}
-            onChange={(e) => setVidTitle(e.target.value)}
-            placeholder="Titre du reportage vidéo"
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+            placeholder="Question du sondage (minimum 5 caractères)..."
             className="w-full p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
           />
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {pollOptions.map((optVal, idx) => (
+              <div key={idx} className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  value={optVal}
+                  onChange={(e) =>
+                    setPollOptions((prev) => prev.map((v, i) => (i === idx ? e.target.value : v)))
+                  }
+                  placeholder={`Réponse ${idx + 1}`}
+                  className="flex-1 p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+                />
+                {pollOptions.length > 2 && (
+                  <button
+                    type="button"
+                    onClick={() => setPollOptions((prev) => prev.filter((_, i) => i !== idx))}
+                    aria-label={`Retirer la réponse ${idx + 1}`}
+                    className="p-2 border border-[#D6CEBE] dark:border-[#2C333F] text-[#B91C1C]"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-1.5">
               <select
-                value={vidCat}
-                onChange={(e) => setVidCat(e.target.value as CategorySlug)}
-                className="flex-1 p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+                value={cat}
+                onChange={(e) => setCat(e.target.value as CategorySlug)}
+                className="p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
               >
                 {categories.length === 0 && <option value="">— Aucune rubrique —</option>}
                 {categories.map((c) => (
@@ -2012,7 +3113,7 @@ export const CmsMultimediaModule: React.FC = () => {
               {permissions.canPublish && (
                 <button
                   type="button"
-                  onClick={() => setCatModalTarget('video')}
+                  onClick={() => setCatModalTarget({ type: 'poll' })}
                   title="Créer une nouvelle rubrique"
                   aria-label="Créer une nouvelle rubrique"
                   className="p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-[#FAF8F4] dark:bg-[#0D1014] hover:border-[#102A43] text-[#102A43] dark:text-sky-300 shrink-0"
@@ -2021,195 +3122,89 @@ export const CmsMultimediaModule: React.FC = () => {
                 </button>
               )}
             </div>
-            <input
-              type="text"
-              value={vidDuration}
-              onChange={(e) => setVidDuration(e.target.value)}
-              placeholder="Durée (ex. 04:30)"
-              className="p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
-            />
-          </div>
-          <input
-            type="text"
-            required
-            value={vidThumb}
-            onChange={(e) => setVidThumb(e.target.value)}
-            placeholder="URL miniature (https://... ou /media/...)"
-            className="w-full p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
-          />
-          <input
-            type="text"
-            value={vidUrl}
-            onChange={(e) => setVidUrl(e.target.value)}
-            placeholder="URL fichier vidéo MP4/WebM (optionnel)"
-            className="w-full p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
-          />
-          <input
-            type="text"
-            value={vidAuthor}
-            onChange={(e) => setVidAuthor(e.target.value)}
-            placeholder="Réalisateur / Journaliste"
-            className="w-full p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
-          />
-          <textarea
-            rows={2}
-            value={vidSummary}
-            onChange={(e) => setVidSummary(e.target.value)}
-            placeholder="Résumé court"
-            className="w-full p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
-          />
-          <button type="submit" className="px-4 py-2 bg-[#102A43] text-white font-semibold">
-            Ajouter la vidéo
-          </button>
-        </form>
-
-        <form onSubmit={handleCreatePodcast} className="p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-3 text-xs">
-          <h2 className="font-editorial text-xl font-bold">Publier un épisode de podcast</h2>
-          <input
-            type="text"
-            required
-            value={podTitle}
-            onChange={(e) => setPodTitle(e.target.value)}
-            placeholder="Titre de l’épisode"
-            className="w-full p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
-          />
-          <div className="grid grid-cols-3 gap-2">
-            <input
-              type="text"
-              value={podSeries}
-              onChange={(e) => setPodSeries(e.target.value)}
-              placeholder="Série"
-              className="col-span-2 p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
-            />
-            <input
-              type="number"
-              min={1}
-              value={podEp}
-              onChange={(e) => setPodEp(Number(e.target.value))}
-              placeholder="N° ép."
-              className="p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <input
-              type="text"
-              value={podDurationLabel}
-              onChange={(e) => setPodDurationLabel(e.target.value)}
-              placeholder="Libellé durée (ex. 12 min)"
-              className="p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
-            />
-            <input
-              type="number"
-              min={30}
-              value={podDurationSec}
-              onChange={(e) => setPodDurationSec(Number(e.target.value))}
-              placeholder="Durée (sec)"
-              className="p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
-            />
-          </div>
-          <input
-            type="text"
-            required
-            value={podCover}
-            onChange={(e) => setPodCover(e.target.value)}
-            placeholder="URL pochette (https://... ou /media/...)"
-            className="w-full p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
-          />
-          <input
-            type="text"
-            value={podAudioUrl}
-            onChange={(e) => setPodAudioUrl(e.target.value)}
-            placeholder="URL audio MP3/OGG (optionnel)"
-            className="w-full p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
-          />
-          <input
-            type="text"
-            value={podHost}
-            onChange={(e) => setPodHost(e.target.value)}
-            placeholder="Présentateur / Journaliste"
-            className="w-full p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
-          />
-          <textarea
-            rows={2}
-            value={podSummary}
-            onChange={(e) => setPodSummary(e.target.value)}
-            placeholder="Résumé de l’épisode"
-            className="w-full p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
-          />
-          <button type="submit" className="px-4 py-2 bg-[#102A43] text-white font-semibold">
-            Ajouter le podcast
-          </button>
-        </form>
-      </div>
-
-      <form onSubmit={handleCreatePoll} className="p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-3 text-xs w-full">
-        <h2 className="font-editorial text-xl font-bold flex items-center gap-2">
-          <Plus className="w-4 h-4" />
-          <span>Publier un nouveau sondage en Une</span>
-        </h2>
-        <input
-          type="text"
-          value={question}
-          onChange={(e) => setQuestion(e.target.value)}
-          placeholder="Question du sondage..."
-          className="w-full p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
-        />
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <input
-            type="text"
-            value={opt1}
-            onChange={(e) => setOpt1(e.target.value)}
-            placeholder="Réponse A"
-            className="p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
-          />
-          <input
-            type="text"
-            value={opt2}
-            onChange={(e) => setOpt2(e.target.value)}
-            placeholder="Réponse B"
-            className="p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
-          />
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5">
-            <select
-              value={cat}
-              onChange={(e) => setCat(e.target.value as CategorySlug)}
-              className="p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+            <button
+              type="submit"
+              disabled={savingPoll || !permissions.canPublish}
+              className="px-4 py-2 bg-[#102A43] text-white font-semibold disabled:opacity-50"
             >
-              {categories.length === 0 && <option value="">— Aucune rubrique —</option>}
-              {categories.map((c) => (
-                <option key={c.slug} value={c.slug}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-            {permissions.canPublish && (
-              <button
-                type="button"
-                onClick={() => setCatModalTarget('poll')}
-                title="Créer une nouvelle rubrique"
-                aria-label="Créer une nouvelle rubrique"
-                className="p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-[#FAF8F4] dark:bg-[#0D1014] hover:border-[#102A43] text-[#102A43] dark:text-sky-300 shrink-0"
-              >
-                <Plus className="w-4 h-4" />
-              </button>
-            )}
+              {savingPoll ? 'Activation...' : 'Activer le sondage'}
+            </button>
           </div>
-          <button type="submit" className="px-4 py-2 bg-[#102A43] text-white font-semibold">
-            Activer le sondage
-          </button>
-        </div>
-      </form>
+        </form>
+
+        {polls.length > 0 && (
+          <div className="p-4 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-3 text-xs">
+            <h3 className="font-semibold uppercase tracking-wider text-[#57534E]">
+              Sondages publiés ({polls.length})
+            </h3>
+            <div className="divide-y divide-[#E2DDD3] dark:divide-[#262C36]">
+              {polls.map((poll) => {
+                const total = poll.options.reduce((acc, o) => acc + o.votes, 0);
+                return (
+                  <div
+                    key={poll.id}
+                    className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                            poll.isActive
+                              ? 'bg-[#102A43] text-white'
+                              : 'bg-[#EFECE5] dark:bg-[#262C36] text-[#57534E] dark:text-[#9CA3AF]'
+                          }`}
+                        >
+                          {poll.isActive ? 'Actif en Une' : 'Clos'}
+                        </span>
+                        <span className="text-[#57534E]">
+                          {poll.category} · {formatNumberFr(total, 'fr')} vote(s)
+                        </span>
+                      </div>
+                      <p className="font-editorial text-sm font-bold">{poll.question}</p>
+                      <p className="text-[#57534E] dark:text-[#9CA3AF]">
+                        {poll.options.map((o) => `${o.label} (${o.votes})`).join(' · ')}
+                      </p>
+                    </div>
+
+                    {permissions.canPublish && (
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => void togglePoll(poll.id)}
+                          className="px-3 py-1.5 border border-[#D6CEBE] dark:border-[#2C333F] hover:border-[#102A43] font-semibold"
+                        >
+                          {poll.isActive ? 'Clôturer' : 'Activer en Une'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void deletePoll(poll.id)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-[#E2DDD3] dark:border-[#262C36] text-[#B91C1C] hover:bg-[#FEF2F2] dark:hover:bg-red-950/30"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Retirer</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </section>
 
       <QuickCreateCategoryModal
         open={catModalTarget !== null}
         onClose={() => setCatModalTarget(null)}
         onCreated={(created) => {
-          if (catModalTarget === 'video') setVidCat(created.slug);
-          else if (catModalTarget === 'poll') setCat(created.slug);
+          if (catModalTarget?.type === 'video') {
+            updateVideoRow(catModalTarget.rowId, { category: created.slug });
+          } else if (catModalTarget?.type === 'poll') {
+            setCat(created.slug);
+          }
         }}
       />
     </div>
   );
 };
+

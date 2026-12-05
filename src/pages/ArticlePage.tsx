@@ -8,6 +8,7 @@ import {
   Check,
   Copy,
   Flag,
+  HeartHandshake,
   Lock,
   Pause,
   Share2,
@@ -28,6 +29,7 @@ import {
 import { EditorialImage } from '../components/common/EditorialImage';
 import { SeoHead } from '../components/common/SeoHead';
 import { ArticleCard } from '../components/editorial/ArticleCard';
+import { FacebookImageBank } from '../components/editorial/FacebookImageBank';
 import { useEditorial } from '../context/EditorialContext';
 import { useArticleCommentsQuery, useArticleDetailQuery } from '../hooks/useEditorialApi';
 import {
@@ -35,7 +37,7 @@ import {
   translateCategoryName,
   translateSubtopicName,
 } from '../i18n/translations';
-import { formatFrenchDate } from '../utils/formatters';
+import { formatFrenchDate, formatNumberFr } from '../utils/formatters';
 
 export const ArticlePage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -44,6 +46,7 @@ export const ArticlePage: React.FC = () => {
     favoriteItems,
     journalists,
     categories,
+    plans,
     reader,
     permissions,
     readingMode,
@@ -59,7 +62,25 @@ export const ArticlePage: React.FC = () => {
     settings,
     texts,
     language,
+    openDonationModal,
   } = useEditorial();
+
+  const paywallCtaLabel = useMemo(() => {
+    if (plans.length === 0) {
+      return texts.article.paywallCta;
+    }
+    const minPrice = Math.min(
+      ...plans.map((p) => {
+        const n = Number(p.monthlyPrice);
+        return Number.isFinite(n) && n >= 0 ? n : 0;
+      })
+    );
+    const formattedPrice = formatNumberFr(minPrice, language);
+    if (language === 'en') return `Explore plans from €${formattedPrice}/month`;
+    if (language === 'es') return `Ver planes desde ${formattedPrice} €/mes`;
+    if (language === 'ht') return `Dekouvri plan nou yo apati ${formattedPrice} €/mwa`;
+    return `Découvrir nos formules dès ${formattedPrice} €/mois`;
+  }, [language, plans, texts.article.paywallCta]);
 
   const detailQuery = useArticleDetailQuery(slug);
 
@@ -596,6 +617,16 @@ export const ArticlePage: React.FC = () => {
                   );
                 }
 
+                if (block.type === 'gallery') {
+                  return (
+                    <FacebookImageBank
+                      key={block.id}
+                      title={block.title}
+                      images={block.images}
+                    />
+                  );
+                }
+
                 return null;
               })}
             </div>
@@ -615,7 +646,7 @@ export const ArticlePage: React.FC = () => {
                       to="/abonnement"
                       className="px-6 py-2.5 text-sm font-semibold bg-[#102A43] text-white hover:bg-[#163A5F]"
                     >
-                      {texts.article.paywallCta}
+                      {paywallCtaLabel}
                     </Link>
                     {!reader.isLoggedIn && (
                       <Link
@@ -629,6 +660,32 @@ export const ArticlePage: React.FC = () => {
                 </div>
               </div>
             )}
+
+            {/* Soutien éditorial par don */}
+            <div className="mt-8 p-5 border border-[#E2DDD3] dark:border-[#262C36] bg-white dark:bg-[#151921] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <p className="font-editorial text-lg font-bold">
+                  {language === 'en'
+                    ? 'Support free, independent reporting'
+                    : language === 'es'
+                      ? 'Apoye un periodismo independiente'
+                      : language === 'ht'
+                        ? 'Sipòte yon laprès lib ak endepandan'
+                        : 'Soutenez l’information indépendante'}
+                </p>
+                <p className="text-xs text-[#57534E] dark:text-[#9CA3AF]">
+                  Moncash · Natcash · Sogebank GDS/US · Unibank US/GDS · ZELLE USD
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={openDonationModal}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold border border-[#B91C1C] text-[#B91C1C] hover:bg-[#B91C1C] hover:text-white dark:border-red-400 dark:text-red-300 dark:hover:bg-red-500 dark:hover:text-white transition-colors shrink-0 whitespace-nowrap"
+              >
+                <HeartHandshake className="w-3.5 h-3.5" />
+                <span>{texts.utility.donate}</span>
+              </button>
+            </div>
 
             {/* Partage social & mots-clés */}
             <div className="mt-10 pt-6 border-t border-[#E2DDD3] dark:border-[#262C36] space-y-5">

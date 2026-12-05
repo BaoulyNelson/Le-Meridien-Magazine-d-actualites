@@ -27,6 +27,7 @@ export const SiteFooter: React.FC = () => {
     texts,
     subscribeEmailNewsletter,
     pushToast,
+    openDonationModal,
   } = useEditorial();
   const [email, setEmail] = useState('');
 
@@ -169,6 +170,15 @@ export const SiteFooter: React.FC = () => {
             <ul className="space-y-2">
               <li><Link to="/newsletter" className="hover:underline">{texts.utility.newsletter}</Link></li>
               <li><Link to="/abonnement" className="hover:underline">{texts.utility.subscribe}</Link></li>
+              <li>
+                <button
+                  type="button"
+                  onClick={openDonationModal}
+                  className="hover:underline text-left font-medium text-[#B91C1C] dark:text-red-400"
+                >
+                  {texts.utility.donate}
+                </button>
+              </li>
               <li><Link to="/publicite" className="hover:underline">{texts.footer.advertising}</Link></li>
               <li><Link to="/podcasts" className="hover:underline">{texts.home.podcastsTitle}</Link></li>
               <li><Link to="/plan-du-site" className="hover:underline">{texts.footer.sitemap}</Link></li>

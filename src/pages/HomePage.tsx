@@ -210,6 +210,55 @@ export const HomePage: React.FC = () => {
             </div>
           </div>
 
+          {/* Sondage interactif en Une */}
+          {activePoll && (
+            <div className="p-6 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36]">
+              <div className="flex items-center justify-between text-xs text-[#57534E] dark:text-[#9CA3AF]">
+                <span className="uppercase tracking-widest font-semibold text-[#B91C1C] dark:text-red-400">
+                  {texts.home.pollTitle}
+                </span>
+                <span className="tabular-nums">
+                  {formatNumberFr(totalPollVotes, language)} {texts.home.votesSuffix}
+                </span>
+              </div>
+              <h3 className="font-editorial text-xl font-bold mt-2 mb-4">{activePoll.question}</h3>
+              <div className="space-y-2.5">
+                {activePoll.options.map((opt) => {
+                  const userChoice = votedPolls[activePoll.id];
+                  const hasVoted = Boolean(userChoice);
+                  const showResults = hasVoted || !activePoll.isActive;
+                  const pct =
+                    totalPollVotes > 0 ? Math.round((opt.votes / totalPollVotes) * 100) : 0;
+
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      disabled={hasVoted || !activePoll.isActive}
+                      onClick={() => votePoll(activePoll.id, opt.id)}
+                      className={`w-full text-left relative border p-3 transition-colors overflow-hidden ${
+                        userChoice === opt.id
+                          ? 'border-[#102A43] dark:border-sky-400 font-semibold'
+                          : 'border-[#E2DDD3] dark:border-[#262C36] hover:border-[#102A43]'
+                      }`}
+                    >
+                      {showResults && (
+                        <div
+                          className="absolute inset-y-0 left-0 bg-[#EFECE5] dark:bg-[#1E2530] transition-all duration-500"
+                          style={{ width: `${pct}%` }}
+                        />
+                      )}
+                      <div className="relative flex items-center justify-between gap-3 text-sm">
+                        <span>{opt.label}</span>
+                        {showResults && <span className="tabular-nums font-semibold shrink-0">{pct} %</span>}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <AdSlot campaign={sidebarAd} variant="sidebar" />
         </div>
       </section>
@@ -444,10 +493,10 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* 8 & 9. BLOC NEWSLETTER + SONDAGE INTERACTIF */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 pb-10 border-b border-[#E2DDD3] dark:border-[#262C36]">
-        <div className="lg:col-span-6 p-7 bg-[#102A43] text-white flex flex-col justify-between">
-          <div>
+      {/* 8. BLOC NEWSLETTER */}
+      <section className="pb-10 border-b border-[#E2DDD3] dark:border-[#262C36]">
+        <div className="p-7 bg-[#102A43] text-white flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="max-w-xl">
             <span className="text-xs uppercase tracking-[0.2em] text-sky-200">
               {texts.utility.newsletter}
             </span>
@@ -458,11 +507,14 @@ export const HomePage: React.FC = () => {
           </div>
 
           {newsletterDone ? (
-            <div className="mt-6 p-4 bg-white/10 border border-white/20 text-sm">
+            <div className="p-4 bg-white/10 border border-white/20 text-sm shrink-0">
               {texts.home.newsletterSuccess}
             </div>
           ) : (
-            <form onSubmit={handleNewsletterSubmit} className="mt-6 flex flex-col sm:flex-row gap-2">
+            <form
+              onSubmit={handleNewsletterSubmit}
+              className="flex flex-col sm:flex-row gap-2 w-full lg:w-auto lg:min-w-[420px]"
+            >
               <label htmlFor="home-newsletter" className="sr-only">
                 {texts.home.emailLabel}
               </label>
@@ -483,54 +535,6 @@ export const HomePage: React.FC = () => {
             </form>
           )}
         </div>
-
-        {/* Sondage interactif */}
-        {activePoll && (
-          <div className="lg:col-span-6 p-7 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36]">
-            <div className="flex items-center justify-between text-xs text-[#57534E] dark:text-[#9CA3AF]">
-              <span className="uppercase tracking-widest font-semibold text-[#B91C1C] dark:text-red-400">
-                {texts.home.pollTitle}
-              </span>
-              <span className="tabular-nums">
-                {formatNumberFr(totalPollVotes, language)} {texts.home.votesSuffix}
-              </span>
-            </div>
-            <h3 className="font-editorial text-xl font-bold mt-2 mb-4">{activePoll.question}</h3>
-            <div className="space-y-2.5">
-              {activePoll.options.map((opt) => {
-                const userChoice = votedPolls[activePoll.id];
-                const hasVoted = Boolean(userChoice);
-                const pct =
-                  totalPollVotes > 0 ? Math.round((opt.votes / totalPollVotes) * 100) : 0;
-
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    disabled={hasVoted}
-                    onClick={() => votePoll(activePoll.id, opt.id)}
-                    className={`w-full text-left relative border p-3 transition-colors overflow-hidden ${
-                      userChoice === opt.id
-                        ? 'border-[#102A43] dark:border-sky-400 font-semibold'
-                        : 'border-[#E2DDD3] dark:border-[#262C36] hover:border-[#102A43]'
-                    }`}
-                  >
-                    {hasVoted && (
-                      <div
-                        className="absolute inset-y-0 left-0 bg-[#EFECE5] dark:bg-[#1E2530] transition-all duration-500"
-                        style={{ width: `${pct}%` }}
-                      />
-                    )}
-                    <div className="relative flex items-center justify-between gap-3 text-sm">
-                      <span>{opt.label}</span>
-                      {hasVoted && <span className="tabular-nums font-semibold shrink-0">{pct} %</span>}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
       </section>
 
       {/* 10 & 11. AGENDA, BRÈVES, CHIFFRE DU JOUR (INFOGRAPHIE) & PUBLICITÉ NATIVE */}

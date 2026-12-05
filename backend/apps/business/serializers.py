@@ -23,8 +23,15 @@ from .models import (
 
 
 class SubscriptionPlanSerializer(serializers.ModelSerializer):
+    id = serializers.CharField(required=False, max_length=40)
+    tagline = serializers.CharField(required=False, allow_blank=True, default="", max_length=240)
     monthly_price = serializers.FloatField()
     annual_price = serializers.FloatField()
+    features = serializers.ListField(
+        child=serializers.CharField(allow_blank=True, max_length=240),
+        required=False,
+        default=list,
+    )
 
     class Meta:
         model = SubscriptionPlan
@@ -37,6 +44,70 @@ class SubscriptionPlanSerializer(serializers.ModelSerializer):
             "features",
             "highlighted",
         ]
+
+    def validate_id(self, value: str) -> str:
+        import re
+
+        from django.utils.text import slugify
+
+        clean = slugify(sanitize_plain_text(value))[:40]
+        if not clean or not re.match(r"^[a-z0-9][a-z0-9-]{1,39}$", clean):
+            raise serializers.ValidationError(
+                "L'identifiant de la formule doit contenir entre 2 et 40 caractères alphanumériques."
+            )
+        if self.instance is None and SubscriptionPlan.objects.filter(pk=clean).exists():
+            raise serializers.ValidationError("Une formule portant cet identifiant existe déjà.")
+        return clean
+
+    def validate_name(self, value: str) -> str:
+        clean = sanitize_plain_text(value)
+        if len(clean) < 2:
+            raise serializers.ValidationError("Le nom de la formule doit contenir au moins 2 caractères.")
+        return clean
+
+    def validate_tagline(self, value: str) -> str:
+        return sanitize_plain_text(value)
+
+    def validate_monthly_price(self, value) -> float:
+        num = parse_finite_float(value, "tarif mensuel")
+        if num < 0 or num > 9999.99:
+            raise serializers.ValidationError(
+                "Le tarif mensuel doit être compris entre 0 et 9 999,99 €."
+            )
+        return round(num, 2)
+
+    def validate_annual_price(self, value) -> float:
+        num = parse_finite_float(value, "tarif annuel")
+        if num < 0 or num > 9999.99:
+            raise serializers.ValidationError(
+                "Le tarif annuel doit être compris entre 0 et 9 999,99 €."
+            )
+        return round(num, 2)
+
+    def validate_features(self, value) -> list[str]:
+        if not isinstance(value, list):
+            raise serializers.ValidationError("Les avantages doivent être une liste de textes.")
+        if len(value) > 15:
+            raise serializers.ValidationError("Une formule ne peut pas dépasser 15 avantages.")
+        cleaned: list[str] = []
+        for item in value:
+            text = sanitize_plain_text(str(item or "")).strip()
+            if text:
+                cleaned.append(text[:240])
+        return cleaned
+
+    def create(self, validated_data):
+        from django.utils.text import slugify
+
+        if not validated_data.get("id"):
+            base = slugify(validated_data["name"])[:24] or "formule"
+            candidate = f"plan-{base}-{uuid.uuid4().hex[:6]}"[:40]
+            validated_data["id"] = candidate
+        return super().create(validated_data)
+
+    def update(self, instance, validated_data):
+        validated_data.pop("id", None)
+        return super().update(instance, validated_data)
 
 
 class SubscriptionSerializer(serializers.ModelSerializer):

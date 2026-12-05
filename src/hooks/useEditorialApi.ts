@@ -837,6 +837,17 @@ export async function createPollApi(question: string, category: CategorySlug, op
   return mapPoll(res);
 }
 
+export async function toggleCmsPollApi(pollId: string): Promise<Poll> {
+  const res = await apiRequest<Record<string, any>>(`/cms/polls/${pollId}/toggle/`, {
+    method: 'POST',
+  });
+  return mapPoll(res);
+}
+
+export async function deleteCmsPollApi(pollId: string): Promise<void> {
+  await apiRequest<void>(`/cms/polls/${pollId}/`, { method: 'DELETE' });
+}
+
 export async function addLiveUpdateApi(
   liveBlogId: string,
   title: string,
@@ -947,6 +958,62 @@ export async function fetchCmsSubscriptions(): Promise<CmsSubscriptionItem[]> {
     '/cms/subscriptions/?page_size=100'
   );
   return unwrapResults(res).map(mapCmsSubscription);
+}
+
+export interface SubscriptionPlanInput {
+  id?: string;
+  name: string;
+  tagline: string;
+  monthlyPrice: number;
+  annualPrice: number;
+  features: string[];
+  highlighted?: boolean;
+}
+
+export async function createCmsSubscriptionPlanApi(
+  input: SubscriptionPlanInput
+): Promise<SubscriptionPlan> {
+  const body: Record<string, unknown> = {
+    name: input.name,
+    tagline: input.tagline,
+    monthly_price: input.monthlyPrice,
+    annual_price: input.annualPrice,
+    features: input.features,
+    highlighted: Boolean(input.highlighted),
+  };
+  if (input.id?.trim()) body.id = input.id.trim();
+  const res = await apiRequest<Record<string, any>>('/cms/subscription-plans/', {
+    method: 'POST',
+    body,
+  });
+  return mapSubscriptionPlan(res);
+}
+
+export async function updateCmsSubscriptionPlanApi(
+  planId: string,
+  input: Partial<SubscriptionPlanInput>
+): Promise<SubscriptionPlan> {
+  const body: Record<string, unknown> = {};
+  if (input.name !== undefined) body.name = input.name;
+  if (input.tagline !== undefined) body.tagline = input.tagline;
+  if (input.monthlyPrice !== undefined) body.monthly_price = input.monthlyPrice;
+  if (input.annualPrice !== undefined) body.annual_price = input.annualPrice;
+  if (input.features !== undefined) body.features = input.features;
+  if (input.highlighted !== undefined) body.highlighted = input.highlighted;
+  const res = await apiRequest<Record<string, any>>(
+    `/cms/subscription-plans/${encodeURIComponent(planId)}/`,
+    {
+      method: 'PATCH',
+      body,
+    }
+  );
+  return mapSubscriptionPlan(res);
+}
+
+export async function deleteCmsSubscriptionPlanApi(planId: string): Promise<void> {
+  await apiRequest<void>(`/cms/subscription-plans/${encodeURIComponent(planId)}/`, {
+    method: 'DELETE',
+  });
 }
 
 export async function fetchCmsTasks(): Promise<EditorialTask[]> {
@@ -1191,6 +1258,10 @@ export async function createCmsVideoApi(input: {
   return mapVideo(res);
 }
 
+export async function deleteCmsVideoApi(videoId: string): Promise<void> {
+  await apiRequest<void>(`/cms/videos/${encodeURIComponent(videoId)}/`, { method: 'DELETE' });
+}
+
 export async function createCmsPodcastApi(input: {
   title: string;
   series: string;
@@ -1217,4 +1288,8 @@ export async function createCmsPodcastApi(input: {
     },
   });
   return mapPodcast(res);
+}
+
+export async function deleteCmsPodcastApi(podcastId: string): Promise<void> {
+  await apiRequest<void>(`/cms/podcasts/${encodeURIComponent(podcastId)}/`, { method: 'DELETE' });
 }

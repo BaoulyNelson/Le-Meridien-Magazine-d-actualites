@@ -1,6 +1,6 @@
 /* Enveloppe complète de l'Espace Rédaction (CMS / Back-Office) avec RBAC strict côté serveur */
-import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity,
   ArrowLeft,
@@ -56,41 +56,105 @@ import {
   CmsTeamModule,
 } from './CmsMediaAndCommunityModules';
 
+const CMS_MODULE_IDS = new Set([
+  'dashboard',
+  'articles',
+  'editor',
+  'workflow',
+  'planning',
+  'media',
+  'taxonomy',
+  'team',
+  'comments',
+  'newsletter',
+  'frontpage',
+  'live',
+  'multimedia',
+  'ads',
+  'subscriptions',
+  'analytics',
+  'users',
+  'logs',
+  'settings',
+]);
+
 export const CmsShell: React.FC = () => {
   const { authUser, isLoading, permissions, settings, texts } = useEditorial();
-  const [activeModule, setActiveModule] = useState<string>('dashboard');
-  const [editingArticleId, setEditingArticleId] = useState<string | undefined>(undefined);
+  const location = useLocation();
+  const navigate = useNavigate();
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
 
-  const navItems = [
-    { id: 'dashboard', label: texts.cms.modules.dashboard, icon: LayoutDashboard, allowed: permissions.canAccessCms },
-    { id: 'articles', label: texts.cms.modules.articles, icon: FileText, allowed: permissions.canWrite || permissions.canReview },
-    { id: 'editor', label: texts.cms.modules.editor, icon: PenSquare, allowed: permissions.canWrite },
-    { id: 'workflow', label: texts.cms.modules.workflow, icon: GitPullRequest, allowed: permissions.canWrite || permissions.canReview },
-    { id: 'planning', label: texts.cms.modules.planning, icon: Calendar, allowed: permissions.canWrite || permissions.canReview },
-    { id: 'media', label: texts.cms.modules.media, icon: ImageIcon, allowed: permissions.canManageMedia },
-    { id: 'taxonomy', label: texts.cms.modules.taxonomy, icon: Tags, allowed: permissions.canReview },
-    { id: 'team', label: texts.cms.modules.team, icon: Users, allowed: permissions.canManageUsers || permissions.canReview },
-    { id: 'comments', label: texts.cms.modules.comments, icon: MessageSquare, allowed: permissions.canModerateComments },
-    { id: 'newsletter', label: texts.cms.modules.newsletter, icon: Mail, allowed: permissions.canManageNewsletters },
-    { id: 'frontpage', label: texts.cms.modules.frontpage, icon: Layout, allowed: permissions.canManageFrontPage },
-    { id: 'live', label: texts.cms.modules.live, icon: Radio, allowed: permissions.canWrite },
-    { id: 'multimedia', label: texts.cms.modules.multimedia, icon: Film, allowed: permissions.canWrite },
-    { id: 'ads', label: texts.cms.modules.ads, icon: Megaphone, allowed: permissions.canManageAds },
-    { id: 'subscriptions', label: texts.cms.modules.subscriptions, icon: CreditCard, allowed: permissions.canManageSubscriptions },
-    { id: 'analytics', label: texts.cms.modules.analytics, icon: BarChart3, allowed: permissions.canViewAnalytics },
-    { id: 'users', label: texts.cms.modules.users, icon: UserCheck, allowed: permissions.canManageUsers },
-    { id: 'logs', label: texts.cms.modules.logs, icon: Activity, allowed: permissions.canAccessCms },
-    { id: 'settings', label: texts.cms.modules.settings, icon: Settings, allowed: permissions.canEditSettings },
-  ];
+  const { activeModule, editingArticleId } = useMemo(() => {
+    const trimmed = location.pathname.replace(/^\/redaction\/?/, '').replace(/\/+$/, '');
+    const segments = trimmed ? trimmed.split('/').filter(Boolean) : [];
+    const search = new URLSearchParams(location.search);
 
+    let mod = segments[0] || search.get('module') || 'dashboard';
+    if (!CMS_MODULE_IDS.has(mod)) {
+      mod = 'dashboard';
+    }
+
+    let articleId: string | undefined;
+    if (mod === 'editor') {
+      const rawId = segments[1] || search.get('article') || undefined;
+      if (rawId) {
+        try {
+          articleId = decodeURIComponent(rawId);
+        } catch {
+          articleId = rawId;
+        }
+      }
+    }
+    return { activeModule: mod, editingArticleId: articleId };
+  }, [location.pathname, location.search]);
+
+  const navigateModule = (modId: string, articleId?: string) => {
+    const targetMod = CMS_MODULE_IDS.has(modId) ? modId : 'dashboard';
+    if (targetMod === 'editor' && articleId) {
+      navigate(`/redaction/editor/${encodeURIComponent(articleId)}`);
+      return;
+    }
+    if (targetMod === 'dashboard') {
+      navigate('/redaction/dashboard');
+      return;
+    }
+    navigate(`/redaction/${targetMod}`);
+  };
+
+  const navItems = useMemo(
+    () => [
+      { id: 'dashboard', label: texts.cms.modules.dashboard, icon: LayoutDashboard, allowed: permissions.canAccessCms },
+      { id: 'articles', label: texts.cms.modules.articles, icon: FileText, allowed: permissions.canWrite || permissions.canReview },
+      { id: 'editor', label: texts.cms.modules.editor, icon: PenSquare, allowed: permissions.canWrite },
+      { id: 'workflow', label: texts.cms.modules.workflow, icon: GitPullRequest, allowed: permissions.canWrite || permissions.canReview },
+      { id: 'planning', label: texts.cms.modules.planning, icon: Calendar, allowed: permissions.canWrite || permissions.canReview },
+      { id: 'media', label: texts.cms.modules.media, icon: ImageIcon, allowed: permissions.canManageMedia },
+      { id: 'taxonomy', label: texts.cms.modules.taxonomy, icon: Tags, allowed: permissions.canReview },
+      { id: 'team', label: texts.cms.modules.team, icon: Users, allowed: permissions.canManageUsers || permissions.canReview },
+      { id: 'comments', label: texts.cms.modules.comments, icon: MessageSquare, allowed: permissions.canModerateComments },
+      { id: 'newsletter', label: texts.cms.modules.newsletter, icon: Mail, allowed: permissions.canManageNewsletters },
+      { id: 'frontpage', label: texts.cms.modules.frontpage, icon: Layout, allowed: permissions.canManageFrontPage },
+      { id: 'live', label: texts.cms.modules.live, icon: Radio, allowed: permissions.canWrite },
+      { id: 'multimedia', label: texts.cms.modules.multimedia, icon: Film, allowed: permissions.canWrite },
+      { id: 'ads', label: texts.cms.modules.ads, icon: Megaphone, allowed: permissions.canManageAds },
+      { id: 'subscriptions', label: texts.cms.modules.subscriptions, icon: CreditCard, allowed: permissions.canManageSubscriptions },
+      { id: 'analytics', label: texts.cms.modules.analytics, icon: BarChart3, allowed: permissions.canViewAnalytics },
+      { id: 'users', label: texts.cms.modules.users, icon: UserCheck, allowed: permissions.canManageUsers },
+      { id: 'logs', label: texts.cms.modules.logs, icon: Activity, allowed: permissions.canAccessCms },
+      { id: 'settings', label: texts.cms.modules.settings, icon: Settings, allowed: permissions.canEditSettings },
+    ],
+    [permissions, texts.cms.modules]
+  );
+
+  // Ne vérifie les permissions de module qu'une fois la session utilisateur chargée
   useEffect(() => {
+    if (isLoading || !authUser || !permissions.canAccessCms) return;
     const current = navItems.find((n) => n.id === activeModule);
     if (current && !current.allowed) {
-      setActiveModule('dashboard');
+      navigate('/redaction/dashboard', { replace: true });
     }
-  }, [activeModule, permissions]);
+  }, [activeModule, authUser, isLoading, navItems, navigate, permissions.canAccessCms]);
 
   // Verrouille le défilement de la page derrière le tiroir mobile CMS
   useEffect(() => {
@@ -108,10 +172,13 @@ export const CmsShell: React.FC = () => {
   }, [mobileDrawerOpen]);
 
   const openEditor = (articleId?: string) => {
-    setEditingArticleId(articleId);
-    setActiveModule('editor');
+    navigateModule('editor', articleId);
     setMobileDrawerOpen(false);
   };
+
+  const loginRedirectTarget = `/compte?next=${encodeURIComponent(
+    `${location.pathname}${location.search}`
+  )}`;
 
   const hasSafeLogo = Boolean(settings.logoUrl && /^(https?:\/\/|\/)/i.test(settings.logoUrl));
 
@@ -178,7 +245,7 @@ export const CmsShell: React.FC = () => {
             <div className="space-y-2">
               <p className="text-[#57534E] dark:text-[#9CA3AF]">{texts.cms.unauthenticatedSession}</p>
               <Link
-                to="/compte?next=/redaction"
+                to={loginRedirectTarget}
                 onClick={onAfterSelect}
                 className="inline-block px-3 py-1.5 bg-[#102A43] text-white font-semibold"
               >
@@ -199,8 +266,7 @@ export const CmsShell: React.FC = () => {
                   key={item.id}
                   type="button"
                   onClick={() => {
-                    if (item.id === 'editor') setEditingArticleId(undefined);
-                    setActiveModule(item.id);
+                    navigateModule(item.id);
                     onAfterSelect?.();
                   }}
                   className={`w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-left transition-colors ${
@@ -330,7 +396,7 @@ export const CmsShell: React.FC = () => {
               {texts.cms.accessBody}
             </p>
             <Link
-              to="/compte?next=/redaction"
+              to={loginRedirectTarget}
               className="inline-block px-5 py-2.5 text-xs font-semibold bg-[#102A43] text-white hover:bg-[#163A5F]"
             >
               {texts.cms.signInAccount}
@@ -353,14 +419,14 @@ export const CmsShell: React.FC = () => {
         ) : (
           <>
             {activeModule === 'dashboard' && (
-              <CmsDashboardModule onOpenEditor={openEditor} onNavigateModule={setActiveModule} />
+              <CmsDashboardModule onOpenEditor={openEditor} onNavigateModule={navigateModule} />
             )}
             {activeModule === 'articles' && <CmsArticlesListModule onOpenEditor={openEditor} />}
             {activeModule === 'editor' && (
               <CmsArticleEditorModule
                 key={editingArticleId || 'new'}
                 editingId={editingArticleId}
-                onDone={() => setActiveModule('articles')}
+                onDone={() => navigateModule('articles')}
               />
             )}
             {activeModule === 'workflow' && <CmsWorkflowModule onOpenEditor={openEditor} />}
@@ -390,7 +456,7 @@ export const CmsShell: React.FC = () => {
       >
         <button
           type="button"
-          onClick={() => setActiveModule('dashboard')}
+          onClick={() => navigateModule('dashboard')}
           className={`flex flex-col items-center justify-center gap-0.5 ${
             activeModule === 'dashboard'
               ? 'text-[#B91C1C] font-semibold'
@@ -403,7 +469,7 @@ export const CmsShell: React.FC = () => {
         {permissions.canWrite || permissions.canReview ? (
           <button
             type="button"
-            onClick={() => setActiveModule('articles')}
+            onClick={() => navigateModule('articles')}
             className={`flex flex-col items-center justify-center gap-0.5 ${
               activeModule === 'articles'
                 ? 'text-[#B91C1C] font-semibold'
@@ -416,7 +482,7 @@ export const CmsShell: React.FC = () => {
         ) : (
           <button
             type="button"
-            onClick={() => setActiveModule(permissions.canManageMedia ? 'media' : 'logs')}
+            onClick={() => navigateModule(permissions.canManageMedia ? 'media' : 'logs')}
             className={`flex flex-col items-center justify-center gap-0.5 ${
               activeModule === 'media' || activeModule === 'logs'
                 ? 'text-[#B91C1C] font-semibold'

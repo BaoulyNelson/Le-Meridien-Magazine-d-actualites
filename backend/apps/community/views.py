@@ -518,6 +518,30 @@ class CmsPollViewSet(viewsets.ModelViewSet):
         log_activity(request.user, "Création sondage", poll.question)
         return Response(PollSerializer(poll).data, status=status.HTTP_201_CREATED)
 
+    @action(detail=True, methods=["post"])
+    @transaction.atomic
+    def toggle(self, request, pk=None):
+        poll = self.get_object()
+        if poll.is_active:
+            poll.is_active = False
+            poll.save(update_fields=["is_active"])
+            log_activity(request.user, "Clôture sondage", poll.question)
+        else:
+            Poll.objects.filter(is_active=True).update(is_active=False)
+            poll.is_active = True
+            update_fields = ["is_active"]
+            if poll.closes_at < timezone.localdate():
+                poll.closes_at = timezone.localdate() + timedelta(days=7)
+                update_fields.append("closes_at")
+            poll.save(update_fields=update_fields)
+            log_activity(request.user, "Activation sondage", poll.question)
+        return Response(PollSerializer(poll).data)
+
+    def perform_destroy(self, instance):
+        question = instance.question
+        instance.delete()
+        log_activity(self.request.user, "Suppression sondage", question)
+
 
 class CmsNewsletterCampaignViewSet(viewsets.ModelViewSet):
     queryset = NewsletterCampaign.objects.all().order_by("-created_at")
@@ -578,6 +602,11 @@ class CmsVideoViewSet(viewsets.ModelViewSet):
         vid = serializer.save()
         log_activity(self.request.user, "Mise à jour vidéo éditoriale", vid.title)
 
+    def perform_destroy(self, instance):
+        title = instance.title
+        instance.delete()
+        log_activity(self.request.user, "Suppression vidéo éditoriale", title)
+
 
 class CmsPodcastViewSet(viewsets.ModelViewSet):
     queryset = PodcastItem.objects.all().order_by("-published_at")
@@ -595,3 +624,8 @@ class CmsPodcastViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         pod = serializer.save()
         log_activity(self.request.user, "Mise à jour épisode podcast", pod.title)
+
+    def perform_destroy(self, instance):
+        title = instance.title
+        instance.delete()
+        log_activity(self.request.user, "Suppression épisode podcast", title)

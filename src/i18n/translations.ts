@@ -104,6 +104,7 @@ export const FR_TEXTS_BASE = {
   utility: {
     newsletter: 'Newsletters',
     subscribe: "S'abonner",
+    donate: 'Faire un don',
     login: 'Connexion',
     logout: 'Déconnexion',
     myAccount: 'Mon compte',
@@ -677,6 +678,7 @@ export const EN_TEXTS: AppTexts = {
   utility: {
     newsletter: 'Newsletters',
     subscribe: 'Subscribe',
+    donate: 'Donate',
     login: 'Sign in',
     logout: 'Sign out',
     myAccount: 'My account',
@@ -1248,6 +1250,7 @@ export const ES_TEXTS: AppTexts = {
   utility: {
     newsletter: 'Boletines',
     subscribe: 'Suscribirse',
+    donate: 'Hacer un donativo',
     login: 'Iniciar sesión',
     logout: 'Cerrar sesión',
     myAccount: 'Mi cuenta',
@@ -1819,6 +1822,7 @@ export const HT_TEXTS: AppTexts = {
   utility: {
     newsletter: 'Bilten nouvèl',
     subscribe: 'Abòne',
+    donate: 'Fè yon don',
     login: 'Konekte',
     logout: 'Dekonekte',
     myAccount: 'Kont mwen',

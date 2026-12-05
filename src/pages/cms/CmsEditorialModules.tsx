@@ -3,10 +3,13 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
+  ArrowLeft,
+  ArrowRight,
   Calendar,
   Check,
   CheckSquare,
   Eye,
+  Images,
   Monitor,
   Plus,
   RefreshCw,
@@ -15,6 +18,7 @@ import {
   Smartphone,
   Trash2,
   Upload,
+  X,
 } from 'lucide-react';
 import {
   Area,
@@ -32,6 +36,7 @@ import {
   QuickCreateSubtopicModal,
 } from '../../components/cms/QuickForeignKeyModals';
 import { EditorialImage } from '../../components/common/EditorialImage';
+import { FacebookImageBank } from '../../components/editorial/FacebookImageBank';
 import { useEditorial } from '../../context/EditorialContext';
 import { fetchCmsArticleById } from '../../hooks/useEditorialApi';
 import {
@@ -40,6 +45,8 @@ import {
   ArticleStatus,
   CategorySlug,
   ContentBlock,
+  GalleryBlockImage,
+  MediaAsset,
 } from '../../types/editorial';
 import {
   computeReadabilityScore,
@@ -432,6 +439,359 @@ export const CmsArticlesListModule: React.FC<{
   );
 };
 
+const ALLOWED_GALLERY_MIMES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+  'image/avif',
+]);
+const MAX_GALLERY_FILE_BYTES = 25 * 1024 * 1024;
+const MAX_GALLERY_IMAGES = 30;
+
+function isSafeGalleryUrl(url: string): boolean {
+  const trimmed = url.trim();
+  return /^(https?:\/\/|\/)/i.test(trimmed) && !trimmed.startsWith('//');
+}
+
+const GalleryBlockEditor: React.FC<{
+  title?: string;
+  images: GalleryBlockImage[];
+  media: MediaAsset[];
+  uploadMediaAsset: (input: {
+    title: string;
+    assetType: MediaAsset['type'] | 'auto';
+    caption: string;
+    credit: string;
+    file?: File;
+  }) => Promise<MediaAsset | null>;
+  pushToast: (text: string, tone?: 'info' | 'success' | 'warning') => void;
+  onChange: (patch: { title?: string; images?: GalleryBlockImage[] }) => void;
+}> = ({ title = '', images, media, uploadMediaAsset, pushToast, onChange }) => {
+  const [uploading, setUploading] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
+  const [showLibrary, setShowLibrary] = useState(false);
+  const [urlInput, setUrlInput] = useState('');
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const imageMedia = useMemo(() => media.filter((m) => m.type === 'image'), [media]);
+
+  const handleFiles = async (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+    const files = Array.from(fileList);
+    if (images.length >= MAX_GALLERY_IMAGES) {
+      pushToast(`Une banque d’images est limitée à ${MAX_GALLERY_IMAGES} photos.`, 'warning');
+      return;
+    }
+
+    const availableSlots = MAX_GALLERY_IMAGES - images.length;
+    const filesToUpload = files.slice(0, availableSlots);
+    setUploading(true);
+    try {
+      const added: GalleryBlockImage[] = [];
+      for (let i = 0; i < filesToUpload.length; i += 1) {
+        const file = filesToUpload[i];
+        const lowerName = file.name.toLowerCase();
+        if (
+          !ALLOWED_GALLERY_MIMES.has(file.type) ||
+          lowerName.endsWith('.svg') ||
+          lowerName.endsWith('.svgz')
+        ) {
+          pushToast(
+            `${file.name} ignoré : format image non pris en charge (PNG, JPG, WebP, GIF, AVIF).`,
+            'warning'
+          );
+          continue;
+        }
+        if (file.size > MAX_GALLERY_FILE_BYTES) {
+          pushToast(`${file.name} dépasse la taille maximale de 25 Mo.`, 'warning');
+          continue;
+        }
+        const created = await uploadMediaAsset({
+          title: file.name.replace(/\.[^.]+$/, '') || 'Photo galerie',
+          assetType: 'image',
+          caption: '',
+          credit: '',
+          file,
+        });
+        if (created?.url && isSafeGalleryUrl(created.url)) {
+          added.push({
+            id: `img-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
+            src: created.url,
+            caption: created.caption || '',
+            credit: created.credit || '',
+          });
+        }
+      }
+      if (added.length > 0) {
+        onChange({ images: [...images, ...added] });
+        pushToast(`${added.length} photo(s) ajoutée(s) à la banque d’images.`, 'success');
+      }
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  const handleAddUrl = () => {
+    const cleaned = urlInput.trim();
+    if (!cleaned) return;
+    if (!isSafeGalleryUrl(cleaned)) {
+      pushToast('URL invalide. Utilisez une URL https://... ou un chemin /media/...', 'warning');
+      return;
+    }
+    if (images.length >= MAX_GALLERY_IMAGES) {
+      pushToast(`Maximum ${MAX_GALLERY_IMAGES} photos par banque d’images.`, 'warning');
+      return;
+    }
+    onChange({
+      images: [
+        ...images,
+        {
+          id: `img-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          src: cleaned,
+          caption: '',
+          credit: '',
+        },
+      ],
+    });
+    setUrlInput('');
+  };
+
+  const toggleMediaAsset = (asset: MediaAsset) => {
+    const existingIndex = images.findIndex((img) => img.src === asset.url);
+    if (existingIndex >= 0) {
+      onChange({ images: images.filter((_, idx) => idx !== existingIndex) });
+      return;
+    }
+    if (images.length >= MAX_GALLERY_IMAGES) {
+      pushToast(`Maximum ${MAX_GALLERY_IMAGES} photos par banque d’images.`, 'warning');
+      return;
+    }
+    onChange({
+      images: [
+        ...images,
+        {
+          id: `img-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          src: asset.url,
+          caption: asset.caption || '',
+          credit: asset.credit || '',
+        },
+      ],
+    });
+  };
+
+  const moveImage = (index: number, delta: -1 | 1) => {
+    const target = index + delta;
+    if (target < 0 || target >= images.length) return;
+    const next = [...images];
+    const [moved] = next.splice(index, 1);
+    next.splice(target, 0, moved);
+    onChange({ images: next });
+  };
+
+  const updateImageMeta = (index: number, patch: Partial<GalleryBlockImage>) => {
+    onChange({
+      images: images.map((img, idx) => (idx === index ? { ...img, ...patch } : img)),
+    });
+  };
+
+  const removeImage = (index: number) => {
+    onChange({ images: images.filter((_, idx) => idx !== index) });
+  };
+
+  return (
+    <div className="space-y-3 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 font-semibold text-[#102A43] dark:text-sky-300">
+          <Images className="w-4 h-4" />
+          <span>Banque d’images ({images.length}/{MAX_GALLERY_IMAGES})</span>
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowLibrary((v) => !v)}
+          className="px-2.5 py-1 border border-[#D6CEBE] dark:border-[#2C333F] bg-white dark:bg-[#151921] hover:border-[#102A43]"
+        >
+          {showLibrary ? 'Fermer la médiathèque' : 'Choisir dans la médiathèque'}
+        </button>
+      </div>
+
+      <input
+        type="text"
+        value={title}
+        onChange={(e) => onChange({ title: e.target.value })}
+        placeholder="Titre optionnel de l’album / reportage photo (ex. En images : la journée à Port-au-Prince)"
+        className="w-full p-2 bg-white dark:bg-[#151921] border border-[#D6CEBE] dark:border-[#2C333F]"
+      />
+
+      <div
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragActive(true);
+        }}
+        onDragLeave={() => setDragActive(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragActive(false);
+          void handleFiles(e.dataTransfer.files);
+        }}
+        className={`p-4 border border-dashed text-center transition-colors ${
+          dragActive
+            ? 'border-[#102A43] bg-[#EFECE5] dark:bg-[#1E2530]'
+            : 'border-[#D6CEBE] dark:border-[#2C333F] bg-white dark:bg-[#151921]'
+        }`}
+      >
+        <input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+          onChange={(e) => void handleFiles(e.target.files)}
+          className="hidden"
+        />
+        <p className="text-[#57534E] dark:text-[#9CA3AF] mb-2">
+          Glissez-déposez plusieurs photos ici (PNG, JPG, WebP, GIF, AVIF · max 25 Mo/fichier)
+        </p>
+        <button
+          type="button"
+          disabled={uploading}
+          onClick={() => fileInputRef.current?.click()}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#102A43] text-white font-semibold disabled:opacity-50"
+        >
+          <Upload className="w-3.5 h-3.5" />
+          <span>{uploading ? 'Importation en cours...' : 'Importer une ou plusieurs photos'}</span>
+        </button>
+      </div>
+
+      <div className="flex gap-2">
+        <input
+          type="text"
+          value={urlInput}
+          onChange={(e) => setUrlInput(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              handleAddUrl();
+            }
+          }}
+          placeholder="Ou collez une URL d’image (https://... ou /media/...)"
+          className="flex-1 p-2 bg-white dark:bg-[#151921] border border-[#D6CEBE] dark:border-[#2C333F]"
+        />
+        <button
+          type="button"
+          onClick={handleAddUrl}
+          className="px-3 py-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-white dark:bg-[#151921] hover:border-[#102A43] font-semibold"
+        >
+          Ajouter URL
+        </button>
+      </div>
+
+      {showLibrary && (
+        <div className="p-2.5 bg-white dark:bg-[#151921] border border-[#D6CEBE] dark:border-[#2C333F] max-h-56 overflow-y-auto">
+          {imageMedia.length === 0 ? (
+            <p className="text-[#57534E]">Aucune image dans la médiathèque.</p>
+          ) : (
+            <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+              {imageMedia.map((asset) => {
+                const selected = images.some((img) => img.src === asset.url);
+                return (
+                  <button
+                    key={asset.id}
+                    type="button"
+                    onClick={() => toggleMediaAsset(asset)}
+                    className={`relative border text-left overflow-hidden ${
+                      selected
+                        ? 'border-[#102A43] ring-2 ring-[#102A43]'
+                        : 'border-[#E2DDD3] dark:border-[#262C36]'
+                    }`}
+                  >
+                    <EditorialImage src={asset.url} alt={asset.title} aspectClass="aspect-square" />
+                    {selected && (
+                      <span className="absolute top-1 right-1 bg-[#102A43] text-white p-0.5">
+                        <Check className="w-3 h-3" />
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {images.length > 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          {images.map((img, index) => (
+            <div
+              key={img.id || `${img.src}-${index}`}
+              className="p-2.5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-2"
+            >
+              <div className="flex items-start gap-2.5">
+                <div className="w-20 h-20 shrink-0 overflow-hidden bg-[#EFECE5] dark:bg-[#1B2028]">
+                  <img
+                    src={img.src}
+                    alt={img.caption || `Photo ${index + 1}`}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <div className="flex-1 min-w-0 space-y-1.5">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="font-semibold text-[11px] text-[#57534E]">
+                      Photo #{index + 1}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={index === 0}
+                        onClick={() => moveImage(index, -1)}
+                        aria-label="Déplacer avant"
+                        className="p-1 border border-[#E2DDD3] dark:border-[#262C36] disabled:opacity-30"
+                      >
+                        <ArrowLeft className="w-3 h-3" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={index === images.length - 1}
+                        onClick={() => moveImage(index, 1)}
+                        aria-label="Déplacer après"
+                        className="p-1 border border-[#E2DDD3] dark:border-[#262C36] disabled:opacity-30"
+                      >
+                        <ArrowRight className="w-3 h-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeImage(index)}
+                        aria-label="Retirer la photo"
+                        className="p-1 border border-[#E2DDD3] dark:border-[#262C36] text-[#B91C1C]"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+                  </div>
+                  <input
+                    type="text"
+                    value={img.caption || ''}
+                    onChange={(e) => updateImageMeta(index, { caption: e.target.value })}
+                    placeholder="Légende de la photo"
+                    className="w-full p-1.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+                  />
+                  <input
+                    type="text"
+                    value={img.credit || ''}
+                    onChange={(e) => updateImageMeta(index, { credit: e.target.value })}
+                    placeholder="Crédit photo"
+                    className="w-full p-1.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+                  />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
 /* 3. ÉDITEUR D'ARTICLE PROFESSIONNEL (avec versioning ETag / gestion 409) */
 export const CmsArticleEditorModule: React.FC<{
   editingId?: string;
@@ -591,6 +951,8 @@ export const CmsArticleEditorModule: React.FC<{
       };
     else if (type === 'readAlso')
       newBlock = { id, type: 'readAlso', articleSlug: articles[0]?.slug || '', label: articles[0]?.title };
+    else if (type === 'gallery')
+      newBlock = { id, type: 'gallery', title: '', images: [] };
     else newBlock = { id, type: 'paragraph', text: '' };
 
     setDraft((prev) => ({ ...prev, blocks: [...prev.blocks, newBlock] }));
@@ -865,9 +1227,15 @@ export const CmsArticleEditorModule: React.FC<{
               </div>
             )}
             <div className="mt-4 space-y-3 font-prose text-sm leading-relaxed">
-              {draft.blocks.map((b) =>
-                'text' in b ? <p key={b.id}>{b.text}</p> : null
-              )}
+              {draft.blocks.map((b) => {
+                if (b.type === 'gallery') {
+                  return <FacebookImageBank key={b.id} title={b.title} images={b.images} />;
+                }
+                if ('text' in b) {
+                  return <p key={b.id}>{b.text}</p>;
+                }
+                return null;
+              })}
             </div>
           </div>
         </div>
@@ -933,6 +1301,7 @@ export const CmsArticleEditorModule: React.FC<{
                   { type: 'callout', label: '+ Encadré' },
                   { type: 'list', label: '+ Liste' },
                   { type: 'table', label: '+ Tableau' },
+                  { type: 'gallery', label: '+ Banque d’images' },
                   { type: 'readAlso', label: '+ À lire aussi' },
                 ].map((btn) => (
                   <button
@@ -1051,6 +1420,17 @@ export const CmsArticleEditorModule: React.FC<{
                   <p className="text-xs text-[#57534E]">
                     Tableau : {block.caption} ({block.rows.length} ligne(s))
                   </p>
+                )}
+
+                {block.type === 'gallery' && (
+                  <GalleryBlockEditor
+                    title={block.title}
+                    images={block.images}
+                    media={media}
+                    uploadMediaAsset={uploadMediaAsset}
+                    pushToast={pushToast}
+                    onChange={(patch) => updateBlock(block.id, patch)}
+                  />
                 )}
               </div>
             ))}

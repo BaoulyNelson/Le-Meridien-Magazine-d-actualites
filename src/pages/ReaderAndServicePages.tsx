@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Clock,
   Download,
+  HeartHandshake,
   KeyRound,
   Link2,
   Mail,
@@ -209,7 +210,16 @@ export const NewsletterPage: React.FC = () => {
 };
 
 export const SubscriptionPage: React.FC = () => {
-  const { reader, plans, subscribePlan, settings, texts } = useEditorial();
+  const {
+    reader,
+    plans,
+    subscribePlan,
+    settings,
+    texts,
+    isLoading,
+    language,
+    openDonationModal,
+  } = useEditorial();
   const [billing, setBilling] = useState<'monthly' | 'annual'>('monthly');
   const [submittingId, setSubmittingId] = useState<string | null>(null);
 
@@ -221,6 +231,24 @@ export const SubscriptionPage: React.FC = () => {
       setSubmittingId(null);
     }
   };
+
+  const emptyPlansText =
+    language === 'en'
+      ? 'No subscription plans are currently available.'
+      : language === 'es'
+        ? 'No hay planes de suscripción disponibles en este momento.'
+        : language === 'ht'
+          ? 'Pa gen okenn fòmil abònman ki disponib pou kounye a.'
+          : 'Aucune formule d’abonnement n’est disponible pour le moment.';
+
+  const planGridClass =
+    plans.length === 1
+      ? 'grid grid-cols-1 max-w-md mx-auto gap-6'
+      : plans.length === 2
+        ? 'grid grid-cols-1 md:grid-cols-2 max-w-4xl mx-auto gap-6'
+        : plans.length === 4
+          ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6'
+          : 'grid grid-cols-1 md:grid-cols-3 gap-6';
 
   return (
     <main className="max-w-[1150px] mx-auto px-4 md:px-6 pt-8 space-y-12">
@@ -274,9 +302,11 @@ export const SubscriptionPage: React.FC = () => {
       )}
 
       {plans.length === 0 ? (
-        <p className="text-center text-sm text-[#57534E]">{texts.services.subLoading}</p>
+        <p className="text-center text-sm text-[#57534E]">
+          {isLoading ? texts.services.subLoading : emptyPlansText}
+        </p>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className={planGridClass}>
           {plans.map((plan) => {
             const isCurrent = reader.subscriptionPlanId === plan.id;
             const price = billing === 'monthly' ? plan.monthlyPrice : plan.annualPrice;
@@ -294,14 +324,16 @@ export const SubscriptionPage: React.FC = () => {
                   <h2 className="font-editorial text-2xl font-bold">{plan.name}</h2>
                   <p className="text-xs text-[#57534E] dark:text-[#9CA3AF] mt-1">{plan.tagline}</p>
                   <div className="mt-5 pb-5 border-b border-[#E2DDD3] dark:border-[#262C36]">
-                    <span className="font-editorial text-4xl font-bold tabular-nums">{price} €</span>
+                    <span className="font-editorial text-4xl font-bold tabular-nums">
+                      {formatNumberFr(price, language)} €
+                    </span>
                     <span className="text-xs text-[#57534E]">
                       {billing === 'monthly' ? texts.services.subPerMonth : texts.services.subPerYear}
                     </span>
                   </div>
                   <ul className="mt-5 space-y-2.5 text-sm">
-                    {plan.features.map((f) => (
-                      <li key={f} className="flex items-start gap-2">
+                    {plan.features.map((f, idx) => (
+                      <li key={`${plan.id}-feat-${idx}`} className="flex items-start gap-2">
                         <Check className="w-4 h-4 text-[#102A43] dark:text-sky-300 shrink-0 mt-0.5" />
                         <span>{f}</span>
                       </li>
@@ -330,6 +362,32 @@ export const SubscriptionPage: React.FC = () => {
           })}
         </div>
       )}
+
+      {/* Don ponctuel ou mensuel */}
+      <section className="max-w-3xl mx-auto p-6 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <h2 className="font-editorial text-2xl font-bold">
+            {language === 'en'
+              ? 'Prefer to support with a donation?'
+              : language === 'es'
+                ? '¿Prefiere apoyar con un donativo?'
+                : language === 'ht'
+                  ? 'Ou pito sipòte nou ak yon don?'
+                  : 'Vous préférez soutenir la rédaction par un don ?'}
+          </h2>
+          <p className="text-xs text-[#57534E] dark:text-[#9CA3AF]">
+            Moncash · Natcash · Sogebank GDS · Sogebank US · Unibank US · Unibank GDS · ZELLE USD
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={openDonationModal}
+          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs font-semibold bg-[#B91C1C] text-white hover:bg-[#991B1B] shrink-0 whitespace-nowrap"
+        >
+          <HeartHandshake className="w-4 h-4" />
+          <span>{texts.utility.donate}</span>
+        </button>
+      </section>
 
       {/* FAQ Abonnement */}
       <section className="max-w-3xl mx-auto pt-8 border-t border-[#E2DDD3] dark:border-[#262C36] space-y-4">
@@ -484,13 +542,18 @@ export const AccountPage: React.FC = () => {
   } | null) ?? null;
 
   const initialTab = searchParams.get('tab') || 'profil';
-  const nextPath = searchParams.get('next') || locationState?.nextPath || null;
+  const rawNextPath = searchParams.get('next') || locationState?.nextPath || null;
+  const nextPath =
+    rawNextPath && rawNextPath.startsWith('/') && !rawNextPath.startsWith('//')
+      ? rawNextPath
+      : null;
   const verifyTokenParam = searchParams.get('verify_email');
   const resetTokenParam = searchParams.get('reset_token');
   const googleMergeTokenParam = searchParams.get('google_merge_token');
 
   const [tab, setTab] = useState(initialTab);
   const {
+    isLoading: authContextLoading,
     reader,
     authUser,
     permissions,
@@ -603,6 +666,19 @@ export const AccountPage: React.FC = () => {
     (!authUser?.hasPassword || Boolean(currentPasswordInput)) &&
     accountPwdEval.isValid &&
     newAccountPassword === confirmNewAccountPassword;
+
+  useEffect(() => {
+    const paramTab = searchParams.get('tab');
+    if (paramTab && paramTab !== tab) {
+      setTab(paramTab);
+    }
+  }, [searchParams, tab]);
+
+  useEffect(() => {
+    if (authContextLoading || !authUser || !nextPath || nextPath === '/compte') return;
+    if (nextPath.startsWith('/redaction') && !permissions.canAccessCms) return;
+    navigate(nextPath, { replace: true });
+  }, [authContextLoading, authUser, nextPath, navigate, permissions.canAccessCms]);
 
   useEffect(() => {
     setProfileName(reader.name);

@@ -12,6 +12,7 @@ from .views import (
     CmsJobOpeningViewSet,
     CmsKeyFigureView,
     CmsSiteSettingsView,
+    CmsSubscriptionPlanViewSet,
     CmsSubscriptionViewSet,
     CmsTaskViewSet,
     PublicAdInquiryView,
@@ -26,6 +27,7 @@ router.register("ads", CmsAdCampaignViewSet, basename="cms-ads")
 router.register("ad-inquiries", CmsAdInquiryViewSet, basename="cms-ad-inquiries")
 router.register("job-openings", CmsJobOpeningViewSet, basename="cms-job-openings")
 router.register("job-applications", CmsJobApplicationViewSet, basename="cms-job-applications")
+router.register("subscription-plans", CmsSubscriptionPlanViewSet, basename="cms-subscription-plans")
 router.register("subscriptions", CmsSubscriptionViewSet, basename="cms-subscriptions")
 router.register("tasks", CmsTaskViewSet, basename="cms-tasks")
 router.register("logs", CmsActivityLogViewSet, basename="cms-logs")

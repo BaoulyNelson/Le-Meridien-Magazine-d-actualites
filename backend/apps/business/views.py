@@ -2,7 +2,7 @@
 from datetime import timedelta
 
 from django.db import transaction
-from django.db.models import Count, F, Sum
+from django.db.models import Count, F, ProtectedError, Sum
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status, viewsets
@@ -277,6 +277,53 @@ class CmsKeyFigureView(APIView):
         return Response(serializer.data)
 
     patch = put
+
+
+class CmsSubscriptionPlanViewSet(viewsets.ModelViewSet):
+    queryset = SubscriptionPlan.objects.all().order_by("monthly_price", "name")
+    serializer_class = SubscriptionPlanSerializer
+    permission_classes = [IsAuthenticated, CanManageSubscriptions]
+
+    def perform_create(self, serializer):
+        plan = serializer.save()
+        log_activity(self.request.user, "Création formule d'abonnement", plan.name)
+
+    def perform_update(self, serializer):
+        plan = serializer.save()
+        log_activity(self.request.user, "Mise à jour formule d'abonnement", plan.name)
+
+    @transaction.atomic
+    def destroy(self, request, *args, **kwargs):
+        plan = self.get_object()
+        if Subscription.objects.filter(plan=plan).exists():
+            return Response(
+                {
+                    "error": {
+                        "code": "plan_in_use",
+                        "message": "Impossible de supprimer cette formule car des abonnements de lecteurs y sont rattachés. Vous pouvez toutefois la modifier.",
+                        "details": None,
+                        "status_code": status.HTTP_409_CONFLICT,
+                    }
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+        plan_name = plan.name
+        try:
+            plan.delete()
+        except ProtectedError:
+            return Response(
+                {
+                    "error": {
+                        "code": "plan_in_use",
+                        "message": "Impossible de supprimer cette formule car des abonnements de lecteurs y sont rattachés.",
+                        "details": None,
+                        "status_code": status.HTTP_409_CONFLICT,
+                    }
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+        log_activity(request.user, "Suppression formule d'abonnement", plan_name)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class CmsSubscriptionViewSet(viewsets.ReadOnlyModelViewSet):

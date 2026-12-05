@@ -108,11 +108,19 @@ export interface Journalist {
   articleCount: number;
 }
 
+export interface GalleryBlockImage {
+  id: string;
+  src: string;
+  caption?: string;
+  credit?: string;
+}
+
 export type ContentBlock =
   | { id: string; type: 'paragraph'; text: string }
   | { id: string; type: 'subheading'; text: string }
   | { id: string; type: 'quote'; text: string; attribution?: string }
   | { id: string; type: 'image'; src: string; caption: string; credit: string }
+  | { id: string; type: 'gallery'; title?: string; images: GalleryBlockImage[] }
   | { id: string; type: 'callout'; title: string; text: string }
   | { id: string; type: 'list'; title?: string; items: string[] }
   | { id: string; type: 'table'; caption: string; headers: string[]; rows: string[][] }

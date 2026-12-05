@@ -18,6 +18,7 @@ import {
   createCmsCategoryApi,
   createCmsJobOpeningApi,
   createCmsPodcastApi,
+  createCmsSubscriptionPlanApi,
   createCmsUserApi,
   createCmsVideoApi,
   createCommentApi,
@@ -28,6 +29,10 @@ import {
   deleteCmsArticleApi,
   deleteCmsCategoryApi,
   deleteCmsMediaApi,
+  deleteCmsPodcastApi,
+  deleteCmsPollApi,
+  deleteCmsSubscriptionPlanApi,
+  deleteCmsVideoApi,
   deleteGdprAccountApi,
   exportGdprApi,
   fetchAuthMe,
@@ -72,6 +77,7 @@ import {
   subscribePublicNewsletterApi,
   toggleAdStatusApi,
   toggleCmsJobOpeningApi,
+  toggleCmsPollApi,
   toggleFavoriteApi,
   toggleReaderNewsletterApi,
   toggleTaskApi,
@@ -82,7 +88,9 @@ import {
   updateCmsKeyFigureApi,
   updateCmsMediaApi,
   updateCmsSettingsApi,
+  updateCmsSubscriptionPlanApi,
   updateCmsUserApi,
+  SubscriptionPlanInput,
   updateProfileApi,
   uploadAvatarApi,
   uploadCmsMediaApi,
@@ -90,6 +98,7 @@ import {
   voteCommentApi,
   votePollApi,
 } from '../hooks/useEditorialApi';
+import { applyDocumentTabIcon } from '../components/common/SeoHead';
 import { CATEGORIES, FR_TEXTS, ROLE_PERMISSIONS } from '../i18n/fr';
 import { AppTexts, getTexts } from '../i18n/translations';
 import {
@@ -230,6 +239,9 @@ interface EditorialContextValue {
   toasts: ToastMessage[];
   activePodcast: PodcastItem | null;
   setActivePodcast: (podcast: PodcastItem | null) => void;
+  donationModalOpen: boolean;
+  openDonationModal: () => void;
+  closeDonationModal: () => void;
   pushToast: (text: string, tone?: ToastMessage['tone']) => void;
   dismissToast: (id: string) => void;
   toggleTheme: () => void;
@@ -327,7 +339,9 @@ interface EditorialContextValue {
     summary: string;
     category: CategorySlug;
   }) => Promise<LiveBlog | null>;
-  createPoll: (question: string, category: CategorySlug, options: string[]) => Promise<void>;
+  createPoll: (question: string, category: CategorySlug, options: string[]) => Promise<boolean>;
+  togglePoll: (pollId: string) => Promise<void>;
+  deletePoll: (pollId: string) => Promise<void>;
   createNewsletterCampaign: (input: {
     subject: string;
     segment: string;
@@ -373,7 +387,8 @@ interface EditorialContextValue {
     videoUrl?: string;
     summary: string;
     authorName: string;
-  }) => Promise<void>;
+  }) => Promise<boolean>;
+  deleteVideo: (videoId: string) => Promise<void>;
   createPodcast: (input: {
     title: string;
     series: string;
@@ -384,7 +399,14 @@ interface EditorialContextValue {
     audioUrl?: string;
     hostName: string;
     summary: string;
-  }) => Promise<void>;
+  }) => Promise<boolean>;
+  deletePodcast: (podcastId: string) => Promise<void>;
+  createSubscriptionPlan: (input: SubscriptionPlanInput) => Promise<boolean>;
+  updateSubscriptionPlan: (
+    planId: string,
+    input: Partial<SubscriptionPlanInput>
+  ) => Promise<boolean>;
+  deleteSubscriptionPlan: (planId: string) => Promise<boolean>;
   addRecentSearch: (term: string) => void;
 }
 
@@ -413,6 +435,10 @@ export const EditorialProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   ]);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [activePodcast, setActivePodcast] = useState<PodcastItem | null>(null);
+  const [donationModalOpen, setDonationModalOpen] = useState(false);
+
+  const openDonationModal = useCallback(() => setDonationModalOpen(true), []);
+  const closeDonationModal = useCallback(() => setDonationModalOpen(false), []);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -1249,11 +1275,42 @@ export const EditorialProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   );
 
   const createPoll = useCallback(
-    async (question: string, category: CategorySlug, options: string[]) => {
+    async (question: string, category: CategorySlug, options: string[]): Promise<boolean> => {
       try {
         await createPollApi(question, category, options);
         await queryClient.invalidateQueries({ queryKey: ['public', 'multimedia'] });
         pushToast('Sondage activé sur la page d’accueil.', 'success');
+        return true;
+      } catch (err) {
+        handleApiError(err);
+        return false;
+      }
+    },
+    [handleApiError, pushToast, queryClient]
+  );
+
+  const togglePoll = useCallback(
+    async (pollId: string) => {
+      try {
+        const updated = await toggleCmsPollApi(pollId);
+        await queryClient.invalidateQueries({ queryKey: ['public', 'multimedia'] });
+        pushToast(
+          updated.isActive ? 'Sondage activé en Une.' : 'Sondage clôturé.',
+          'success'
+        );
+      } catch (err) {
+        handleApiError(err);
+      }
+    },
+    [handleApiError, pushToast, queryClient]
+  );
+
+  const deletePoll = useCallback(
+    async (pollId: string) => {
+      try {
+        await deleteCmsPollApi(pollId);
+        await queryClient.invalidateQueries({ queryKey: ['public', 'multimedia'] });
+        pushToast('Sondage retiré.', 'warning');
       } catch (err) {
         handleApiError(err);
       }
@@ -1468,11 +1525,26 @@ export const EditorialProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       videoUrl?: string;
       summary: string;
       authorName: string;
-    }) => {
+    }): Promise<boolean> => {
       try {
         await createCmsVideoApi(input);
         await queryClient.invalidateQueries({ queryKey: ['public', 'multimedia'] });
         pushToast('Vidéo ajoutée.', 'success');
+        return true;
+      } catch (err) {
+        handleApiError(err);
+        return false;
+      }
+    },
+    [handleApiError, pushToast, queryClient]
+  );
+
+  const deleteVideo = useCallback(
+    async (videoId: string) => {
+      try {
+        await deleteCmsVideoApi(videoId);
+        await queryClient.invalidateQueries({ queryKey: ['public', 'multimedia'] });
+        pushToast('Vidéo retirée.', 'warning');
       } catch (err) {
         handleApiError(err);
       }
@@ -1491,13 +1563,76 @@ export const EditorialProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       audioUrl?: string;
       hostName: string;
       summary: string;
-    }) => {
+    }): Promise<boolean> => {
       try {
         await createCmsPodcastApi(input);
         await queryClient.invalidateQueries({ queryKey: ['public', 'multimedia'] });
         pushToast('Épisode podcast ajouté.', 'success');
+        return true;
       } catch (err) {
         handleApiError(err);
+        return false;
+      }
+    },
+    [handleApiError, pushToast, queryClient]
+  );
+
+  const deletePodcast = useCallback(
+    async (podcastId: string) => {
+      try {
+        await deleteCmsPodcastApi(podcastId);
+        await queryClient.invalidateQueries({ queryKey: ['public', 'multimedia'] });
+        pushToast('Épisode podcast retiré.', 'warning');
+      } catch (err) {
+        handleApiError(err);
+      }
+    },
+    [handleApiError, pushToast, queryClient]
+  );
+
+  const createSubscriptionPlan = useCallback(
+    async (input: SubscriptionPlanInput): Promise<boolean> => {
+      try {
+        await createCmsSubscriptionPlanApi(input);
+        await queryClient.invalidateQueries({ queryKey: ['public', 'business'] });
+        await queryClient.invalidateQueries({ queryKey: ['cms', 'subscriptions'] });
+        pushToast('Formule d’abonnement créée.', 'success');
+        return true;
+      } catch (err) {
+        handleApiError(err);
+        return false;
+      }
+    },
+    [handleApiError, pushToast, queryClient]
+  );
+
+  const updateSubscriptionPlan = useCallback(
+    async (planId: string, input: Partial<SubscriptionPlanInput>): Promise<boolean> => {
+      try {
+        await updateCmsSubscriptionPlanApi(planId, input);
+        await queryClient.invalidateQueries({ queryKey: ['public', 'business'] });
+        await queryClient.invalidateQueries({ queryKey: ['cms', 'subscriptions'] });
+        pushToast('Formule d’abonnement mise à jour.', 'success');
+        return true;
+      } catch (err) {
+        handleApiError(err);
+        return false;
+      }
+    },
+    [handleApiError, pushToast, queryClient]
+  );
+
+  const deleteSubscriptionPlan = useCallback(
+    async (planId: string): Promise<boolean> => {
+      try {
+        await deleteCmsSubscriptionPlanApi(planId);
+        await queryClient.invalidateQueries({ queryKey: ['public', 'business'] });
+        await queryClient.invalidateQueries({ queryKey: ['cms', 'subscriptions'] });
+        pushToast('Formule d’abonnement supprimée.', 'warning');
+        return true;
+      } catch (err) {
+        handleApiError(err);
+        return false;
       }
     },
     [handleApiError, pushToast, queryClient]
@@ -1539,6 +1674,10 @@ export const EditorialProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       document.documentElement.lang = language;
     }
   }, [language]);
+
+  useEffect(() => {
+    applyDocumentTabIcon(settings.logoUrl, settings.faviconUrl);
+  }, [settings.logoUrl, settings.faviconUrl]);
 
   const texts = useMemo(() => getTexts(language), [language]);
 
@@ -1616,6 +1755,9 @@ export const EditorialProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     toasts,
     activePodcast,
     setActivePodcast,
+    donationModalOpen,
+    openDonationModal,
+    closeDonationModal,
     pushToast,
     dismissToast,
     toggleTheme,
@@ -1671,6 +1813,8 @@ export const EditorialProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     addJournalist,
     createLiveBlog,
     createPoll,
+    togglePoll,
+    deletePoll,
     createNewsletterCampaign,
     toggleAdStatus,
     createAdCampaign,
@@ -1686,7 +1830,12 @@ export const EditorialProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     updateJobApplicationStatus,
     updateKeyFigure,
     createVideo,
+    deleteVideo,
     createPodcast,
+    deletePodcast,
+    createSubscriptionPlan,
+    updateSubscriptionPlan,
+    deleteSubscriptionPlan,
     addRecentSearch,
   };
 

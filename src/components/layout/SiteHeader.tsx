@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   ChevronDown,
   Globe,
+  HeartHandshake,
   Moon,
   PenSquare,
   Search,
@@ -46,6 +47,7 @@ export const SiteHeader: React.FC<{
     permissions,
     recentSearches,
     addRecentSearch,
+    openDonationModal,
   } = useEditorial();
   const navigate = useNavigate();
 
@@ -289,6 +291,14 @@ export const SiteHeader: React.FC<{
               className="p-2 text-[#141413] dark:text-[#F4F1EA] hover:bg-[#EFECE5] dark:hover:bg-[#1B2028] transition-colors"
             >
               <Search className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={openDonationModal}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border border-[#B91C1C] text-[#B91C1C] hover:bg-[#B91C1C] hover:text-white dark:border-red-400 dark:text-red-300 dark:hover:bg-red-500 dark:hover:text-white transition-colors whitespace-nowrap shrink-0"
+            >
+              <HeartHandshake className="w-3.5 h-3.5 shrink-0" />
+              <span>{texts.utility.donate}</span>
             </button>
             <Link
               to="/abonnement"
@@ -570,13 +580,26 @@ export const SiteHeader: React.FC<{
                 {theme === 'clair' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
                 <span>{theme === 'clair' ? texts.utility.darkMode : texts.utility.lightMode}</span>
               </button>
-              <Link
-                to="/abonnement"
-                onClick={() => setMobileMenuOpen(false)}
-                className="px-4 py-2 text-xs font-semibold bg-[#102A43] text-white"
-              >
-                {texts.utility.subscribe}
-              </Link>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    openDonationModal();
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border border-[#B91C1C] text-[#B91C1C] dark:border-red-400 dark:text-red-300"
+                >
+                  <HeartHandshake className="w-3.5 h-3.5" />
+                  <span>{texts.utility.donate}</span>
+                </button>
+                <Link
+                  to="/abonnement"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="px-4 py-2 text-xs font-semibold bg-[#102A43] text-white"
+                >
+                  {texts.utility.subscribe}
+                </Link>
+              </div>
             </div>
           </div>
         </div>
