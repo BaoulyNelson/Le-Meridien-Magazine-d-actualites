@@ -28,7 +28,7 @@ function writePreferenceCookie(key: string, value: string): void {
 
 export function normalizeLanguageCode(raw?: string | null): LanguageChoice {
   const base = (raw || 'fr').split('-')[0].toLowerCase();
-  if (base === 'en' || base === 'es') return base;
+  if (base === 'en' || base === 'es' || base === 'ht') return base;
   return 'fr';
 }
 
@@ -46,7 +46,7 @@ export function getUiPreferences(): {
   const rawLang = readCookie(`${COOKIE_PREFIX}lang`);
 
   const parsedLang: LanguageChoice | null =
-    rawLang === 'fr' || rawLang === 'en' || rawLang === 'es' ? rawLang : null;
+    rawLang === 'fr' || rawLang === 'en' || rawLang === 'es' || rawLang === 'ht' ? rawLang : null;
 
   return {
     theme: rawTheme === 'sombre' ? 'sombre' : 'clair',

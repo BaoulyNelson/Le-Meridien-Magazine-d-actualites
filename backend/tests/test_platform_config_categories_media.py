@@ -212,3 +212,32 @@ def test_universal_media_upload_accepts_documents_and_blocks_scripts(login_as, u
             format="multipart",
         )
         assert bad_res.status_code == 400
+
+
+def test_site_settings_supports_haitian_creole_and_rejects_unknown_language(login_as, user_factory, csrf_client):
+    admin = user_factory("admin_ht@lemeridien.demo", UserRole.ADMINISTRATEUR)
+    a_client = login_as(admin)
+
+    bad_lang = a_client.put(
+        "/api/v1/cms/settings/",
+        {"default_language": "xx"},
+        format="json",
+    )
+    assert bad_lang.status_code == 400
+
+    ok_ht = a_client.put(
+        "/api/v1/cms/settings/",
+        {
+            "default_language": "ht",
+            "supported_languages": ["fr", "en", "es", "ht"],
+        },
+        format="json",
+    )
+    assert ok_ht.status_code == 200
+    assert ok_ht.data["default_language"] == "ht"
+    assert ok_ht.data["supported_languages"] == ["fr", "en", "es", "ht"]
+
+    pub_res = csrf_client.get("/api/v1/public/business/")
+    assert pub_res.status_code == 200
+    assert pub_res.data["settings"]["default_language"] == "ht"
+    assert "ht" in pub_res.data["settings"]["supported_languages"]

@@ -188,3 +188,83 @@ def test_workflow_option_b_direct_publish_and_allowed_transitions(user_factory, 
     assert art_draft.revisions.filter(note__icontains="Publié").exists()
     assert art_rev.revisions.filter(note__icontains="Publié").exists()
 
+
+def test_superuser_can_schedule_article_and_create_related_fk_entities(
+    user_factory, login_as, base_editorial
+):
+    from django.contrib.auth import get_user_model
+
+    User = get_user_model()
+    superuser = User.objects.create_superuser(
+        email="superadmin@lemeridien.demo",
+        password="SuperAdmin!2026Strong",
+        full_name="Super Admin",
+    )
+    client = login_as(superuser)
+
+    # Le superuser voit bien 'programme' dans allowed_transitions et peut planifier un brouillon
+    art = Article.objects.create(
+        slug="article-super-planif",
+        kicker="Test",
+        title="Article à planifier",
+        deck="Chapô",
+        category=base_editorial["category"],
+        status=Article.Status.BROUILLON,
+        author=base_editorial["author1"],
+        created_by=base_editorial["j_user1"],
+        blocks=[{"id": "b1", "type": "paragraph", "text": "Contenu"}],
+    )
+    detail = client.get(f"/api/v1/cms/articles/{art.id}/")
+    assert detail.status_code == 200
+    assert "programme" in detail.data["allowed_transitions"]
+
+    future_iso = (timezone.now() + timedelta(days=2)).isoformat()
+    sched = client.post(
+        f"/api/v1/cms/articles/{art.id}/workflow/",
+        {"status": "programme", "scheduled_for": future_iso},
+        format="json",
+    )
+    assert sched.status_code == 200
+    assert sched.data["status"] == "programme"
+    assert sched.data["scheduled_for"] is not None
+
+    # Création rapide des entités FK (Rubrique, Auteur avec champs optionnels vides, Fil en direct)
+    cat_res = client.post(
+        "/api/v1/cms/categories/",
+        {"name": "Techno", "description": "Innovation et numérique", "accent_color": "#102A43"},
+        format="json",
+    )
+    assert cat_res.status_code == 201
+
+    author_res = client.post(
+        "/api/v1/cms/authors/",
+        {
+            "id": "j-quick-1",
+            "name": "Nadia Laurent",
+            "role_title": "Journaliste",
+            "bio": "",
+            "initials": "NL",
+            "avatar_bg": "#102A43",
+            "beat": "",
+            "email": "nadia@lemeridien.demo",
+            "location": "",
+        },
+        format="json",
+    )
+    assert author_res.status_code == 201
+    assert author_res.data["beat"] is None
+
+    live_res = client.post(
+        "/api/v1/cms/live-blogs/",
+        {
+            "id": "lb-quick-1",
+            "slug": "direct-techno",
+            "title": "Direct Techno",
+            "summary": "Suivi en direct",
+            "category": cat_res.data["slug"],
+            "is_active": True,
+        },
+        format="json",
+    )
+    assert live_res.status_code == 201
+

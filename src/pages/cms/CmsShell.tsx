@@ -17,9 +17,9 @@ import {
   Lock,
   Mail,
   Megaphone,
-  Menu,
   MessageSquare,
   PenSquare,
+  Plus,
   Radio,
   Settings,
   Tags,
@@ -27,6 +27,7 @@ import {
   UserCheck,
   X,
 } from 'lucide-react';
+import { LogoutConfirmModal } from '../../components/common/LogoutConfirmModal';
 import { SeoHead } from '../../components/common/SeoHead';
 import { useEditorial } from '../../context/EditorialContext';
 import {
@@ -56,10 +57,11 @@ import {
 } from './CmsMediaAndCommunityModules';
 
 export const CmsShell: React.FC = () => {
-  const { authUser, isLoading, permissions, settings, texts, logoutReader } = useEditorial();
+  const { authUser, isLoading, permissions, settings, texts } = useEditorial();
   const [activeModule, setActiveModule] = useState<string>('dashboard');
   const [editingArticleId, setEditingArticleId] = useState<string | undefined>(undefined);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [logoutModalOpen, setLogoutModalOpen] = useState(false);
 
   const navItems = [
     { id: 'dashboard', label: texts.cms.modules.dashboard, icon: LayoutDashboard, allowed: permissions.canAccessCms },
@@ -147,13 +149,31 @@ export const CmsShell: React.FC = () => {
         {/* Compte authentifié par le serveur */}
         <div className="my-4 p-3 bg-[#EFECE5] dark:bg-[#1B2028] border border-[#D6CEBE] dark:border-[#2C333F] text-xs space-y-1">
           {authUser ? (
-            <>
-              <p className="font-semibold truncate">{authUser.fullName}</p>
-              <p className="text-[11px] text-[#57534E] dark:text-[#9CA3AF] truncate">{authUser.email}</p>
-              <p className="pt-1 text-[11px] uppercase tracking-wider font-bold text-[#102A43] dark:text-sky-300">
-                {texts.roles[authUser.role]}
-              </p>
-            </>
+            <div className="flex items-center gap-2.5">
+              {authUser.avatarUrl && /^(https?:\/\/|\/)/i.test(authUser.avatarUrl) ? (
+                <img
+                  src={authUser.avatarUrl}
+                  alt=""
+                  referrerPolicy="no-referrer"
+                  className="w-9 h-9 rounded-full object-cover border border-[#D6CEBE] dark:border-[#2C333F] shrink-0"
+                />
+              ) : (
+                <div className="w-9 h-9 rounded-full bg-[#102A43] text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                  {(authUser.fullName || authUser.email || 'U')
+                    .split(/\s+/)
+                    .slice(0, 2)
+                    .map((p) => p[0]?.toUpperCase() || '')
+                    .join('')}
+                </div>
+              )}
+              <div className="min-w-0">
+                <p className="font-semibold truncate">{authUser.fullName}</p>
+                <p className="text-[11px] text-[#57534E] dark:text-[#9CA3AF] truncate">{authUser.email}</p>
+                <p className="pt-0.5 text-[10px] uppercase tracking-wider font-bold text-[#102A43] dark:text-sky-300">
+                  {texts.roles[authUser.role]}
+                </p>
+              </div>
+            </div>
           ) : (
             <div className="space-y-2">
               <p className="text-[#57534E] dark:text-[#9CA3AF]">{texts.cms.unauthenticatedSession}</p>
@@ -211,9 +231,9 @@ export const CmsShell: React.FC = () => {
             type="button"
             onClick={() => {
               onAfterSelect?.();
-              void logoutReader();
+              setLogoutModalOpen(true);
             }}
-            className="text-[11px] text-[#57534E] hover:text-[#B91C1C]"
+            className="text-[11px] font-medium text-[#57534E] hover:text-[#B91C1C]"
           >
             {texts.utility.logout}
           </button>
@@ -229,24 +249,28 @@ export const CmsShell: React.FC = () => {
         description={`${texts.cms.title} — ${settings.magazineName}.`}
       />
 
-      {/* Barre supérieure compacte sur mobile (< lg) pour ouvrir le tiroir latéral CMS */}
+      {/* En-tête mobile compact (< lg) sans bouton burger en haut à droite */}
       <div className="lg:hidden sticky top-0 z-30 bg-white dark:bg-[#151921] border-b border-[#E2DDD3] dark:border-[#262C36] px-4 h-14 flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <Link to="/" className="font-editorial text-xl font-bold truncate block">
-            {settings.magazineName}
-          </Link>
-          <p className="text-[11px] text-[#57534E] dark:text-[#9CA3AF] truncate">{texts.cms.title}</p>
+        <div className="flex items-center gap-2 min-w-0">
+          {hasSafeLogo && (
+            <img
+              src={settings.logoUrl}
+              alt=""
+              className="h-7 w-7 object-contain shrink-0 rounded-sm bg-[#FAF8F4] dark:bg-[#0D1014] p-0.5 border border-[#E2DDD3] dark:border-[#262C36]"
+            />
+          )}
+          <div className="min-w-0">
+            <Link to="/" className="font-editorial text-xl font-bold truncate block">
+              {settings.magazineName}
+            </Link>
+            <p className="text-[11px] text-[#57534E] dark:text-[#9CA3AF] truncate">{texts.cms.title}</p>
+          </div>
         </div>
-        <button
-          type="button"
-          onClick={() => setMobileDrawerOpen(true)}
-          aria-expanded={mobileDrawerOpen}
-          aria-controls="cms-mobile-drawer"
-          className="inline-flex items-center gap-2 px-3 min-h-[44px] text-xs font-semibold border border-[#D6CEBE] dark:border-[#2C333F] bg-[#FAF8F4] dark:bg-[#0D1014]"
-        >
-          <Menu className="w-4 h-4" />
-          <span>{texts.cms.modulesLabel}</span>
-        </button>
+        {authUser && (
+          <span className="text-[10px] uppercase tracking-wider font-semibold px-2 py-1 bg-[#EFECE5] dark:bg-[#1B2028] text-[#102A43] dark:text-sky-300 shrink-0">
+            {texts.roles[authUser.role]}
+          </span>
+        )}
       </div>
 
       {/* Tiroir mobile (< lg) bloquant le défilement de la page en arrière-plan */}
@@ -278,7 +302,7 @@ export const CmsShell: React.FC = () => {
       </aside>
 
       {/* Contenu principal CMS */}
-      <div className="flex-1 min-w-0 p-4 md:p-8">
+      <div className="flex-1 min-w-0 p-4 md:p-8 pb-20 lg:pb-8">
         <div className="mb-6 pb-3 border-b border-[#E2DDD3] dark:border-[#262C36] flex flex-wrap items-center justify-between gap-2 text-xs text-[#57534E]">
           <div className="flex items-center gap-2">
             <FolderKanban className="w-3.5 h-3.5" />
@@ -358,6 +382,77 @@ export const CmsShell: React.FC = () => {
           </>
         )}
       </div>
+
+      {/* Barre inférieure mobile CMS avec accès « Plus » en bas à droite */}
+      <nav
+        aria-label={texts.cms.modulesLabel}
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 h-14 bg-[#FAF8F4]/95 dark:bg-[#0D1014]/95 backdrop-blur border-t border-[#E2DDD3] dark:border-[#262C36] grid grid-cols-4 text-[11px]"
+      >
+        <button
+          type="button"
+          onClick={() => setActiveModule('dashboard')}
+          className={`flex flex-col items-center justify-center gap-0.5 ${
+            activeModule === 'dashboard'
+              ? 'text-[#B91C1C] font-semibold'
+              : 'text-[#57534E] dark:text-[#9CA3AF]'
+          }`}
+        >
+          <LayoutDashboard className="w-4 h-4" />
+          <span className="truncate max-w-[78px]">{texts.cms.modules.dashboard}</span>
+        </button>
+        {permissions.canWrite || permissions.canReview ? (
+          <button
+            type="button"
+            onClick={() => setActiveModule('articles')}
+            className={`flex flex-col items-center justify-center gap-0.5 ${
+              activeModule === 'articles'
+                ? 'text-[#B91C1C] font-semibold'
+                : 'text-[#57534E] dark:text-[#9CA3AF]'
+            }`}
+          >
+            <FileText className="w-4 h-4" />
+            <span className="truncate max-w-[78px]">{texts.cms.modules.articles}</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setActiveModule(permissions.canManageMedia ? 'media' : 'logs')}
+            className={`flex flex-col items-center justify-center gap-0.5 ${
+              activeModule === 'media' || activeModule === 'logs'
+                ? 'text-[#B91C1C] font-semibold'
+                : 'text-[#57534E] dark:text-[#9CA3AF]'
+            }`}
+          >
+            <ImageIcon className="w-4 h-4" />
+            <span className="truncate max-w-[78px]">
+              {permissions.canManageMedia ? texts.cms.modules.media : texts.cms.modules.logs}
+            </span>
+          </button>
+        )}
+        <Link
+          to="/"
+          className="flex flex-col items-center justify-center gap-0.5 text-[#57534E] dark:text-[#9CA3AF]"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span className="truncate max-w-[78px]">{texts.nav.home}</span>
+        </Link>
+        <button
+          type="button"
+          onClick={() => setMobileDrawerOpen(true)}
+          aria-expanded={mobileDrawerOpen}
+          aria-controls="cms-mobile-drawer"
+          className={`flex flex-col items-center justify-center gap-0.5 ${
+            mobileDrawerOpen
+              ? 'text-[#B91C1C] font-semibold'
+              : 'text-[#102A43] dark:text-sky-300 font-semibold'
+          }`}
+        >
+          <Plus className="w-4 h-4" />
+          <span>{texts.nav.more}</span>
+        </button>
+      </nav>
+
+      <LogoutConfirmModal open={logoutModalOpen} onClose={() => setLogoutModalOpen(false)} />
     </div>
   );
 };

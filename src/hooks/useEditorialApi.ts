@@ -398,6 +398,23 @@ export async function updateProfileApi(patch: {
   return mapAuthUser(res);
 }
 
+export async function uploadAvatarApi(file: File): Promise<AuthUser> {
+  const form = new FormData();
+  form.append('file', file);
+  const res = await apiRequest<Record<string, any>>('/auth/me/avatar/', {
+    method: 'POST',
+    body: form,
+  });
+  return mapAuthUser(res);
+}
+
+export async function deleteAvatarApi(): Promise<AuthUser> {
+  const res = await apiRequest<Record<string, any>>('/auth/me/avatar/', {
+    method: 'DELETE',
+  });
+  return mapAuthUser(res);
+}
+
 export async function fetchFavoritesApi(): Promise<FavoriteItem[]> {
   const res = await apiRequest<Record<string, any>[]>('/reader/favorites/');
   return unwrapResults(res).map(mapFavoriteItem);
@@ -830,6 +847,42 @@ export async function addLiveUpdateApi(
     method: 'POST',
     body: { title, content, is_key_event: isKeyEvent },
   });
+}
+
+export async function createLiveBlogApi(input: {
+  title: string;
+  summary: string;
+  category: CategorySlug;
+}): Promise<LiveBlog> {
+  const nowId = `lb-${Date.now()}`;
+  const slugBase = input.title
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60);
+  const res = await apiRequest<Record<string, any>>('/cms/live-blogs/', {
+    method: 'POST',
+    body: {
+      id: nowId,
+      slug: `${slugBase || 'direct'}-${Date.now().toString().slice(-5)}`,
+      title: input.title,
+      summary: input.summary,
+      category: input.category,
+      is_active: true,
+    },
+  });
+  return {
+    id: String(res.id),
+    slug: String(res.slug),
+    title: String(res.title),
+    summary: String(res.summary || ''),
+    category: String(res.category || input.category),
+    isActive: Boolean(res.is_active ?? true),
+    startedAt: String(res.started_at || new Date().toISOString()),
+    updates: [],
+  };
 }
 
 export async function fetchCmsNewsletters(): Promise<NewsletterCampaign[]> {

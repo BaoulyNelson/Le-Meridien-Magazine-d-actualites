@@ -11,6 +11,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status, viewsets
 from rest_framework.exceptions import PermissionDenied
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -19,6 +20,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.business.utils import log_activity
 from apps.common.throttles import LoginRateThrottle, SocialAuthRateThrottle
+from apps.common.upload_validators import validate_and_rename_upload
 from apps.community.models import Comment, NewsletterSubscriber
 from apps.editorial.models import Article
 
@@ -1152,6 +1154,46 @@ class MeView(APIView):
         return Response(UserPublicSerializer(request.user).data)
 
 
+class MeAvatarView(APIView):
+    permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser]
+    MAX_AVATAR_BYTES = 5 * 1024 * 1024
+
+    def post(self, request):
+        uploaded_file = request.FILES.get("file")
+        if uploaded_file is None:
+            return _error_response(
+                "fichier_manquant",
+                "Veuillez sélectionner ou glisser une image de profil valide.",
+                status.HTTP_400_BAD_REQUEST,
+            )
+        file_size = int(getattr(uploaded_file, "size", 0) or 0)
+        if file_size > self.MAX_AVATAR_BYTES:
+            return _error_response(
+                "fichier_trop_volumineux",
+                "La photo de profil ne doit pas dépasser 5 Mo.",
+                status.HTTP_400_BAD_REQUEST,
+            )
+        validate_and_rename_upload(uploaded_file, "image")
+        user = request.user
+        if user.avatar_file:
+            user.avatar_file.delete(save=False)
+        user.avatar_file = uploaded_file
+        user.save(update_fields=["avatar_file", "updated_at"])
+        log_activity(user, "Mise à jour de la photo de profil", user.email, request=request)
+        return Response(UserPublicSerializer(user).data)
+
+    def delete(self, request):
+        user = request.user
+        if user.avatar_file:
+            user.avatar_file.delete(save=False)
+            user.avatar_file = None
+        user.avatar_url = ""
+        user.save(update_fields=["avatar_file", "avatar_url", "updated_at"])
+        log_activity(user, "Suppression de la photo de profil", user.email, request=request)
+        return Response(UserPublicSerializer(user).data)
+
+
 class FavoritesView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -1237,6 +1279,8 @@ class GdprDeleteAccountView(APIView):
         user.social_accounts.all().delete()
         Comment.objects.filter(author=user).update(author=None, author_name="Ancien lecteur")
         NewsletterSubscriber.objects.filter(email=email).delete()
+        if user.avatar_file:
+            user.avatar_file.delete(save=False)
         log_activity(None, "Suppression RGPD de compte", email, request=request)
         user.delete()
         response = Response({"message": "Votre compte et vos données personnelles ont été supprimés."})

@@ -42,6 +42,8 @@ export const SiteHeader: React.FC<{
     publishedArticles,
     settings,
     reader,
+    authUser,
+    permissions,
     recentSearches,
     addRecentSearch,
   } = useEditorial();
@@ -60,7 +62,7 @@ export const SiteHeader: React.FC<{
   const availableLanguages = useMemo(() => {
     const allowed = settings.supportedLanguages?.length
       ? settings.supportedLanguages
-      : (['fr', 'en', 'es'] as SupportedLanguage[]);
+      : (['fr', 'en', 'es', 'ht'] as SupportedLanguage[]);
     const filtered = LANGUAGE_OPTIONS.filter((opt) => allowed.includes(opt.code));
     return filtered.length > 0 ? filtered : LANGUAGE_OPTIONS;
   }, [settings.supportedLanguages]);
@@ -158,16 +160,29 @@ export const SiteHeader: React.FC<{
                 to="/compte"
                 className="inline-flex items-center gap-1.5 hover:text-[#141413] dark:hover:text-white transition-colors whitespace-nowrap"
               >
-                <User className="w-3.5 h-3.5" />
+                {reader.isLoggedIn &&
+                authUser?.avatarUrl &&
+                /^(https?:\/\/|\/)/i.test(authUser.avatarUrl) ? (
+                  <img
+                    src={authUser.avatarUrl}
+                    alt=""
+                    referrerPolicy="no-referrer"
+                    className="w-4 h-4 rounded-full object-cover border border-[#D6CEBE] dark:border-[#2C333F]"
+                  />
+                ) : (
+                  <User className="w-3.5 h-3.5" />
+                )}
                 <span>{reader.isLoggedIn ? reader.name : texts.utility.login}</span>
               </Link>
-              <Link
-                to="/redaction"
-                className="inline-flex items-center gap-1.5 text-[#102A43] dark:text-sky-300 font-medium hover:underline whitespace-nowrap"
-              >
-                <PenSquare className="w-3.5 h-3.5" />
-                <span>{texts.utility.newsroom}</span>
-              </Link>
+              {reader.isLoggedIn && permissions.canAccessCms && (
+                <Link
+                  to="/redaction"
+                  className="inline-flex items-center gap-1.5 text-[#102A43] dark:text-sky-300 font-medium hover:underline whitespace-nowrap"
+                >
+                  <PenSquare className="w-3.5 h-3.5" />
+                  <span>{texts.utility.newsroom}</span>
+                </Link>
+              )}
               <div className="inline-flex items-center gap-1 pl-1 border-l border-[#E2DDD3] dark:border-[#262C36]">
                 <Globe className="w-3.5 h-3.5 shrink-0" />
                 <select
@@ -515,9 +530,11 @@ export const SiteHeader: React.FC<{
               <Link to="/compte" onClick={() => setMobileMenuOpen(false)} className="block py-1">
                 {texts.utility.myAccount}
               </Link>
-              <Link to="/redaction" onClick={() => setMobileMenuOpen(false)} className="block py-1 text-[#102A43] dark:text-sky-300">
-                {texts.utility.newsroom}
-              </Link>
+              {reader.isLoggedIn && permissions.canAccessCms && (
+                <Link to="/redaction" onClick={() => setMobileMenuOpen(false)} className="block py-1 text-[#102A43] dark:text-sky-300">
+                  {texts.utility.newsroom}
+                </Link>
+              )}
             </div>
 
             {/* Sélecteur de langue mobile */}

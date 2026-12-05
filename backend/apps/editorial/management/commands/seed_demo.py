@@ -970,7 +970,7 @@ class Command(BaseCommand):
                 "primary_color": "#102A43",
                 "accent_color": "#B91C1C",
                 "default_language": "fr",
-                "supported_languages": ["fr", "en", "es"],
+                "supported_languages": ["fr", "en", "es", "ht"],
                 "contact_email": "redaction@exemple.org",
                 "legal_publisher": "Éditeur indépendant de démonstration",
                 "legal_address": "Adresse configurable dans la console",

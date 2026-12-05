@@ -134,7 +134,13 @@ class CategorySerializer(serializers.ModelSerializer):
 
 
 class AuthorProfileSerializer(serializers.ModelSerializer):
-    beat = serializers.SlugField(source="beat_id", allow_null=True, required=False)
+    beat = serializers.SlugField(
+        source="beat_id", allow_null=True, allow_blank=True, required=False
+    )
+    bio = serializers.CharField(required=False, allow_blank=True, default="")
+    location = serializers.CharField(
+        max_length=100, required=False, allow_blank=True, default=""
+    )
     article_count = serializers.SerializerMethodField()
 
     class Meta:
@@ -151,6 +157,13 @@ class AuthorProfileSerializer(serializers.ModelSerializer):
             "location",
             "article_count",
         ]
+
+    def validate_beat(self, value: str | None) -> str | None:
+        if not value:
+            return None
+        if not Category.objects.filter(slug=value).exists():
+            raise serializers.ValidationError("Rubrique inconnue pour ce journaliste.")
+        return value
 
     def get_article_count(self, obj: AuthorProfile) -> int:
         annotated = getattr(obj, "published_articles_count", None)
@@ -460,7 +473,9 @@ class LiveBlogUpdateSerializer(serializers.ModelSerializer):
 
 
 class LiveBlogSerializer(serializers.ModelSerializer):
-    category = serializers.CharField(source="category_id")
+    category = serializers.SlugRelatedField(
+        slug_field="slug", queryset=Category.objects.all()
+    )
     updates = LiveBlogUpdateSerializer(many=True, read_only=True)
 
     class Meta:

@@ -14,10 +14,13 @@ import {
   Shield,
   Trash2,
   Unlink,
+  Upload,
   User,
+  X,
 } from 'lucide-react';
 import { ApiError } from '../api/client';
 import { GoogleSignInButton } from '../components/common/GoogleSignInButton';
+import { LogoutConfirmModal } from '../components/common/LogoutConfirmModal';
 import { PasswordInput } from '../components/common/PasswordInput';
 import { PasswordStrengthMeter } from '../components/common/PasswordStrengthMeter';
 import { SeoHead } from '../components/common/SeoHead';
@@ -498,7 +501,6 @@ export const AccountPage: React.FC = () => {
     newsletterTopics,
     loginWithPassword,
     registerReader,
-    logoutReader,
     verifyEmail,
     requestPasswordReset,
     confirmPasswordReset,
@@ -512,6 +514,8 @@ export const AccountPage: React.FC = () => {
     confirmGoogleMergeEmail,
     unlinkGoogleAccount,
     updateProfile,
+    uploadAvatar,
+    deleteAvatar,
     exportGdprData,
     deleteReaderAccount,
     toggleInterest,
@@ -561,6 +565,11 @@ export const AccountPage: React.FC = () => {
 
   const [profileName, setProfileName] = useState(reader.name);
   const [notificationsEnabled, setNotificationsEnabled] = useState(reader.notificationsEnabled);
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [removingAvatar, setRemovingAvatar] = useState(false);
+  const [avatarDragging, setAvatarDragging] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
   const processedMergeParamRef = useRef<string | null>(null);
@@ -985,6 +994,54 @@ export const AccountPage: React.FC = () => {
     }
   };
 
+  const handleAvatarFile = async (file: File | null) => {
+    if (!file) return;
+    const allowedMimes = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif'];
+    const lowerName = file.name.toLowerCase();
+    if (
+      !allowedMimes.includes(file.type) ||
+      lowerName.endsWith('.svg') ||
+      lowerName.endsWith('.svgz')
+    ) {
+      pushToast(texts.services.accountAvatarInvalid, 'warning');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      pushToast(texts.services.accountAvatarTooLarge, 'warning');
+      return;
+    }
+    setUploadingAvatar(true);
+    try {
+      await uploadAvatar(file);
+      pushToast(texts.services.accountAvatarUpdated, 'success');
+    } catch (err) {
+      pushToast(
+        err instanceof ApiError ? err.message : texts.services.accountAvatarInvalid,
+        'warning'
+      );
+    } finally {
+      setUploadingAvatar(false);
+      if (avatarInputRef.current) {
+        avatarInputRef.current.value = '';
+      }
+    }
+  };
+
+  const handleRemoveAvatar = async () => {
+    setRemovingAvatar(true);
+    try {
+      await deleteAvatar();
+      pushToast(texts.services.accountAvatarRemoved, 'info');
+    } catch (err) {
+      pushToast(
+        err instanceof ApiError ? err.message : 'Impossible de retirer la photo de profil.',
+        'warning'
+      );
+    } finally {
+      setRemovingAvatar(false);
+    }
+  };
+
   const handleVerifyEmailManual = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!verifyTokenInput.trim()) return;
@@ -1063,8 +1120,8 @@ export const AccountPage: React.FC = () => {
           {reader.isLoggedIn && (
             <button
               type="button"
-              onClick={() => void logoutReader()}
-              className="px-4 py-2 text-xs font-semibold border border-[#D6CEBE] dark:border-[#2C333F]"
+              onClick={() => setShowLogoutModal(true)}
+              className="px-4 py-2 text-xs font-semibold border border-[#D6CEBE] dark:border-[#2C333F] hover:border-[#B91C1C] hover:text-[#B91C1C] transition-colors"
             >
               {texts.services.accountSignOut}
             </button>
@@ -1488,20 +1545,99 @@ export const AccountPage: React.FC = () => {
           {tab === 'profil' && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <div className="space-y-6">
+                {/* Photo de profil (glisser-déposer ou parcourir) */}
+                <section className="p-6 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-4">
+                  <div className="flex items-center justify-between gap-4">
+                    <div>
+                      <h2 className="font-editorial text-2xl font-bold">
+                        {texts.services.accountAvatarTitle}
+                      </h2>
+                      <p className="text-xs text-[#57534E] dark:text-[#9CA3AF] mt-0.5">
+                        {texts.services.accountAvatarHint}
+                      </p>
+                    </div>
+                    {authUser?.avatarUrl && /^(https?:\/\/|\/)/i.test(authUser.avatarUrl) ? (
+                      <img
+                        src={authUser.avatarUrl}
+                        alt={reader.name}
+                        referrerPolicy="no-referrer"
+                        className="w-16 h-16 rounded-full object-cover border-2 border-[#D6CEBE] dark:border-[#2C333F] shrink-0"
+                      />
+                    ) : (
+                      <div className="w-16 h-16 rounded-full bg-[#102A43] text-white flex items-center justify-center font-editorial text-xl font-bold shrink-0">
+                        {(reader.name || reader.email || 'U').slice(0, 1).toUpperCase()}
+                      </div>
+                    )}
+                  </div>
+
+                  <div
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setAvatarDragging(true);
+                    }}
+                    onDragLeave={() => setAvatarDragging(false)}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setAvatarDragging(false);
+                      const dropped = e.dataTransfer.files?.[0] || null;
+                      void handleAvatarFile(dropped);
+                    }}
+                    className={`border-2 border-dashed p-5 text-center transition-colors ${
+                      avatarDragging
+                        ? 'border-[#B91C1C] bg-[#FAF8F4] dark:bg-[#0D1014]'
+                        : 'border-[#D6CEBE] dark:border-[#2C333F] bg-[#FAF8F4]/60 dark:bg-[#0D1014]/60'
+                    }`}
+                  >
+                    <input
+                      ref={avatarInputRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+                      className="hidden"
+                      onChange={(e) => {
+                        const selected = e.target.files?.[0] || null;
+                        void handleAvatarFile(selected);
+                      }}
+                    />
+                    <Upload className="w-6 h-6 mx-auto text-[#57534E] dark:text-[#9CA3AF] mb-2" />
+                    <p className="text-xs text-[#57534E] dark:text-[#9CA3AF] mb-3">
+                      {texts.services.accountAvatarDrop}
+                    </p>
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      <button
+                        type="button"
+                        disabled={uploadingAvatar || removingAvatar}
+                        onClick={() => avatarInputRef.current?.click()}
+                        className="px-4 py-2 text-xs font-semibold bg-[#102A43] text-white hover:bg-[#163A5F] disabled:opacity-60"
+                      >
+                        {uploadingAvatar
+                          ? texts.services.accountAvatarUploading
+                          : texts.services.accountAvatarChoose}
+                      </button>
+                      {authUser?.avatarUrl && (
+                        <button
+                          type="button"
+                          disabled={uploadingAvatar || removingAvatar}
+                          onClick={() => void handleRemoveAvatar()}
+                          className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border border-[#D6CEBE] dark:border-[#2C333F] text-[#B91C1C] hover:border-[#B91C1C] disabled:opacity-60"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                          <span>
+                            {removingAvatar
+                              ? texts.services.accountAvatarRemoving
+                              : texts.services.accountAvatarRemove}
+                          </span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </section>
+
                 <form
                   onSubmit={handleSaveProfile}
                   className="p-6 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-4"
                 >
                   <div className="flex items-center justify-between gap-4">
                     <h2 className="font-editorial text-2xl font-bold">{texts.services.accountProfileInfo}</h2>
-                    {authUser?.avatarUrl && (
-                      <img
-                        src={authUser.avatarUrl}
-                        alt={reader.name}
-                        referrerPolicy="no-referrer"
-                        className="w-11 h-11 object-cover border border-[#D6CEBE] dark:border-[#2C333F]"
-                      />
-                    )}
                   </div>
                   <div className="space-y-3 text-sm">
                     <label className="block">
@@ -1964,6 +2100,7 @@ export const AccountPage: React.FC = () => {
           </div>
         </div>
       )}
+      <LogoutConfirmModal open={showLogoutModal} onClose={() => setShowLogoutModal(false)} />
     </main>
   );
 };

@@ -1,5 +1,6 @@
 /* Modules CMS 14 à 19 : Publicités, Abonnements, Statistiques serveur, Utilisateurs/Rôles RBAC, Journal d'activité et Paramètres */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Upload, X } from 'lucide-react';
 import {
   Bar,
   BarChart,
@@ -552,7 +553,7 @@ export const CmsUsersRolesModule: React.FC = () => {
         {permissions.canManageUsers && (
           <form
             onSubmit={handleCreateUser}
-            className="p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-4 text-xs max-w-2xl"
+            className="p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-4 text-xs w-full"
           >
             <h2 className="font-editorial text-xl font-bold">Créer un utilisateur</h2>
             {createUserError && (
@@ -584,7 +585,7 @@ export const CmsUsersRolesModule: React.FC = () => {
                 />
               </label>
             </div>
-            <label className="block max-w-xs">
+            <label className="block">
               <span className="text-[#57534E] dark:text-[#9CA3AF] block mb-1">Rôle attribué</span>
               <select
                 value={newRole}
@@ -793,7 +794,7 @@ export const CmsUsersRolesModule: React.FC = () => {
 
           <form
             onSubmit={handleCreateJob}
-            className="p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-3 text-xs max-w-2xl"
+            className="p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-3 text-xs w-full"
           >
             <h3 className="font-editorial text-lg font-bold">Publier une offre sur /carrieres</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -951,14 +952,54 @@ export const CmsLogsModule: React.FC = () => {
 
 /* 19. CONFIGURATION COMPLÈTE DE LA PLATEFORME */
 export const CmsSettingsModule: React.FC = () => {
-  const { settings, media, texts, updateSettings, pushToast } = useEditorial();
+  const { settings, media, texts, updateSettings, uploadMediaAsset, pushToast } = useEditorial();
   const [form, setForm] = useState(settings);
   const [saving, setSaving] = useState(false);
   const [showLogoPicker, setShowLogoPicker] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [logoDragging, setLogoDragging] = useState(false);
+  const logoInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     setForm(settings);
   }, [settings]);
+
+  const handleLogoUpload = async (file: File | null) => {
+    if (!file) return;
+    const allowedMimes = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif'];
+    const lowerName = file.name.toLowerCase();
+    if (
+      !allowedMimes.includes(file.type) ||
+      lowerName.endsWith('.svg') ||
+      lowerName.endsWith('.svgz')
+    ) {
+      pushToast('Format image non pris en charge pour le logo (PNG, JPG, WebP, GIF, AVIF uniquement).', 'warning');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      pushToast('Le fichier du logo ne doit pas dépasser 10 Mo.', 'warning');
+      return;
+    }
+    setUploadingLogo(true);
+    try {
+      const created = await uploadMediaAsset({
+        title: `Logo ${form.magazineName || 'plateforme'}`.trim(),
+        assetType: 'image',
+        caption: 'Logo officiel de la plateforme',
+        credit: form.magazineName || 'Plateforme',
+        file,
+      });
+      if (created?.url) {
+        setForm((prev) => ({ ...prev, logoUrl: created.url }));
+        pushToast('Logo téléversé. Enregistrez les paramètres pour l’appliquer partout.', 'success');
+      }
+    } finally {
+      setUploadingLogo(false);
+      if (logoInputRef.current) {
+        logoInputRef.current.value = '';
+      }
+    }
+  };
 
   const toggleSupportedLang = (code: SupportedLanguage) => {
     setForm((prev) => {
@@ -1004,7 +1045,7 @@ export const CmsSettingsModule: React.FC = () => {
   const imageAssets = media.filter((m) => m.type === 'image' && m.url);
 
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="space-y-6 w-full">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-editorial text-3xl font-bold">{texts.cms.modules.settings}</h1>
@@ -1079,9 +1120,11 @@ export const CmsSettingsModule: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-[#57534E] dark:text-[#9CA3AF] font-medium">Logo (URL ou médiathèque)</span>
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[#57534E] dark:text-[#9CA3AF] font-medium">
+                  Logo de la plateforme (glisser-déposer, URL ou médiathèque)
+                </span>
                 {imageAssets.length > 0 && (
                   <button
                     type="button"
@@ -1092,22 +1135,87 @@ export const CmsSettingsModule: React.FC = () => {
                   </button>
                 )}
               </div>
-              <div className="flex gap-2 items-center">
+
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setLogoDragging(true);
+                }}
+                onDragLeave={() => setLogoDragging(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setLogoDragging(false);
+                  const dropped = e.dataTransfer.files?.[0] || null;
+                  void handleLogoUpload(dropped);
+                }}
+                className={`border-2 border-dashed p-4 transition-colors ${
+                  logoDragging
+                    ? 'border-[#B91C1C] bg-[#FAF8F4] dark:bg-[#0D1014]'
+                    : 'border-[#D6CEBE] dark:border-[#2C333F] bg-[#FAF8F4]/60 dark:bg-[#0D1014]/60'
+                }`}
+              >
                 <input
-                  type="text"
-                  value={form.logoUrl}
-                  onChange={(e) => setForm({ ...form, logoUrl: e.target.value })}
-                  placeholder="https://... ou /media/..."
-                  className="flex-1 p-2.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent text-sm"
+                  ref={logoInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+                  className="hidden"
+                  onChange={(e) => {
+                    const selected = e.target.files?.[0] || null;
+                    void handleLogoUpload(selected);
+                  }}
                 />
-                {form.logoUrl && /^(https?:\/\/|\/)/i.test(form.logoUrl) && (
-                  <img
-                    src={form.logoUrl}
-                    alt="Aperçu logo"
-                    className="h-10 w-10 object-contain border border-[#D6CEBE] dark:border-[#2C333F] p-1 bg-[#FAF8F4] dark:bg-[#0D1014]"
-                  />
-                )}
+                <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                  {form.logoUrl && /^(https?:\/\/|\/)/i.test(form.logoUrl) ? (
+                    <div className="relative shrink-0">
+                      <img
+                        src={form.logoUrl}
+                        alt="Aperçu logo"
+                        className="h-14 max-w-[160px] object-contain border border-[#D6CEBE] dark:border-[#2C333F] p-1.5 bg-white dark:bg-[#151921]"
+                      />
+                    </div>
+                  ) : (
+                    <div className="h-14 w-14 shrink-0 border border-dashed border-[#D6CEBE] dark:border-[#2C333F] flex items-center justify-center text-[#57534E] dark:text-[#9CA3AF]">
+                      <Upload className="w-5 h-5" />
+                    </div>
+                  )}
+
+                  <div className="flex-1 space-y-1.5">
+                    <p className="text-[11px] text-[#57534E] dark:text-[#9CA3AF]">
+                      Glissez-déposez un logo (PNG, JPG, WebP, GIF, AVIF — max 10 Mo) ou importez un fichier.
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={uploadingLogo}
+                        onClick={() => logoInputRef.current?.click()}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#102A43] text-white font-semibold hover:bg-[#163A5F] disabled:opacity-60"
+                      >
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>{uploadingLogo ? 'Téléversement...' : 'Importer un logo'}</span>
+                      </button>
+                      {form.logoUrl && (
+                        <button
+                          type="button"
+                          onClick={() => setForm((prev) => ({ ...prev, logoUrl: '' }))}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-[#D6CEBE] dark:border-[#2C333F] text-[#B91C1C] font-semibold"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                          <span>Retirer</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
               </div>
+
+              <input
+                type="text"
+                value={form.logoUrl}
+                onChange={(e) => setForm({ ...form, logoUrl: e.target.value })}
+                placeholder="Ou coller une URL : https://... ou /media/..."
+                className="w-full p-2.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent text-sm"
+              />
+
               {showLogoPicker && imageAssets.length > 0 && (
                 <div className="grid grid-cols-4 gap-2 max-h-36 overflow-y-auto p-2 border border-[#E2DDD3] dark:border-[#262C36] bg-[#FAF8F4] dark:bg-[#0D1014]">
                   {imageAssets.map((img) => (
@@ -1128,18 +1236,29 @@ export const CmsSettingsModule: React.FC = () => {
               )}
             </div>
 
-            <label className="block">
-              <span className="text-[#57534E] dark:text-[#9CA3AF] block mb-1 font-medium">
-                Favicon (URL)
-              </span>
-              <input
-                type="text"
-                value={form.faviconUrl}
-                onChange={(e) => setForm({ ...form, faviconUrl: e.target.value })}
-                placeholder="https://... ou /media/..."
-                className="w-full p-2.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent text-sm"
-              />
-            </label>
+            <div className="space-y-2.5">
+              <label className="block">
+                <span className="text-[#57534E] dark:text-[#9CA3AF] block mb-1 font-medium">
+                  Favicon (URL)
+                </span>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={form.faviconUrl}
+                    onChange={(e) => setForm({ ...form, faviconUrl: e.target.value })}
+                    placeholder="https://... ou /media/..."
+                    className="flex-1 p-2.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent text-sm"
+                  />
+                  {form.faviconUrl && /^(https?:\/\/|\/)/i.test(form.faviconUrl) && (
+                    <img
+                      src={form.faviconUrl}
+                      alt="Aperçu favicon"
+                      className="h-10 w-10 object-contain border border-[#D6CEBE] dark:border-[#2C333F] p-1 bg-white dark:bg-[#151921]"
+                    />
+                  )}
+                </div>
+              </label>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

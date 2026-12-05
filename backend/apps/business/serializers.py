@@ -381,20 +381,20 @@ class SiteSettingsSerializer(serializers.ModelSerializer):
 
     def validate_default_language(self, value: str) -> str:
         clean = sanitize_plain_text(value).split("-")[0].lower()
-        if clean not in {"fr", "en", "es"}:
-            raise serializers.ValidationError("Langue par défaut non prise en charge (fr, en ou es).")
+        if clean not in {"fr", "en", "es", "ht"}:
+            raise serializers.ValidationError("Langue par défaut non prise en charge (fr, en, es ou ht).")
         return clean
 
     def validate_supported_languages(self, value):
         if not isinstance(value, list):
             raise serializers.ValidationError("Les langues supportées doivent être une liste.")
-        allowed = {"fr", "en", "es"}
+        allowed = {"fr", "en", "es", "ht"}
         cleaned = []
         for item in value:
             code = sanitize_plain_text(str(item)).split("-")[0].lower()
             if code in allowed and code not in cleaned:
                 cleaned.append(code)
-        return cleaned or ["fr", "en", "es"]
+        return cleaned or ["fr", "en", "es", "ht"]
 
     def validate_legal_publisher(self, value: str) -> str:
         return sanitize_plain_text(value)

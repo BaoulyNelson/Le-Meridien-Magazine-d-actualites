@@ -20,6 +20,8 @@ export const SiteFooter: React.FC = () => {
   const {
     categories,
     settings,
+    reader,
+    permissions,
     language,
     setLanguage,
     texts,
@@ -33,7 +35,7 @@ export const SiteFooter: React.FC = () => {
   const availableLanguages = useMemo(() => {
     const allowed = settings.supportedLanguages?.length
       ? settings.supportedLanguages
-      : (['fr', 'en', 'es'] as SupportedLanguage[]);
+      : (['fr', 'en', 'es', 'ht'] as SupportedLanguage[]);
     const filtered = LANGUAGE_OPTIONS.filter((opt) => allowed.includes(opt.code));
     return filtered.length > 0 ? filtered : LANGUAGE_OPTIONS;
   }, [settings.supportedLanguages]);
@@ -154,7 +156,9 @@ export const SiteFooter: React.FC = () => {
               <li><Link to="/charte" className="hover:underline">{texts.footer.charter}</Link></li>
               <li><Link to="/carrieres" className="hover:underline">{texts.footer.careers}</Link></li>
               <li><Link to="/contact" className="hover:underline">{texts.footer.contact}</Link></li>
-              <li><Link to="/redaction" className="hover:underline">{texts.utility.newsroom}</Link></li>
+              {reader.isLoggedIn && permissions.canAccessCms && (
+                <li><Link to="/redaction" className="hover:underline">{texts.utility.newsroom}</Link></li>
+              )}
             </ul>
           </div>
 

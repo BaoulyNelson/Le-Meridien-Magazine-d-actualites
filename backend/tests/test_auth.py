@@ -249,3 +249,54 @@ def test_base_password_hashers_are_importable_in_django5():
         hasher = hasher_cls()
         encoded = hasher.encode("K7!mP2xQ", hasher.salt())
         assert hasher.verify("K7!mP2xQ", encoded)
+
+
+def test_profile_avatar_upload_validation_and_delete(csrf_client, user_factory, login_as):
+    from io import BytesIO
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from PIL import Image
+
+    # Unauthenticated upload/delete denied (401 or 403)
+    csrf_client.get("/api/v1/auth/csrf/")
+    csrf_tok = csrf_client.cookies["csrftoken"].value
+    buf = BytesIO()
+    Image.new("RGB", (24, 24), color=(16, 42, 67)).save(buf, format="PNG")
+    png_bytes = buf.getvalue()
+
+    unauth_res = csrf_client.post(
+        "/api/v1/auth/me/avatar/",
+        {"file": SimpleUploadedFile("avatar.png", png_bytes, content_type="image/png")},
+        format="multipart",
+        HTTP_X_CSRFTOKEN=csrf_tok,
+    )
+    assert unauth_res.status_code in (401, 403)
+
+    reader = user_factory("avatar@lemeridien.demo", UserRole.LECTEUR, "Alice Avatar")
+    client = login_as(reader)
+
+    # SVG / active file blocked (400)
+    bad_svg = SimpleUploadedFile(
+        "avatar.svg",
+        b"<svg xmlns='http://www.w3.org/2000/svg'><script/></svg>",
+        content_type="image/svg+xml",
+    )
+    bad_res = client.post(
+        "/api/v1/auth/me/avatar/",
+        {"file": bad_svg},
+        format="multipart",
+    )
+    assert bad_res.status_code == 400
+
+    # Valid PNG upload succeeds and updates avatar_url
+    ok_res = client.post(
+        "/api/v1/auth/me/avatar/",
+        {"file": SimpleUploadedFile("avatar.png", png_bytes, content_type="image/png")},
+        format="multipart",
+    )
+    assert ok_res.status_code == 200
+    assert ok_res.data["avatar_url"].startswith("/media/avatars/")
+
+    # Delete avatar clears avatar_url
+    del_res = client.delete("/api/v1/auth/me/avatar/")
+    assert del_res.status_code == 200
+    assert del_res.data["avatar_url"] == ""

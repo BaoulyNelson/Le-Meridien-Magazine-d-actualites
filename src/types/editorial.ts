@@ -2,7 +2,7 @@
 
 export type CategorySlug = string;
 
-export type SupportedLanguage = 'fr' | 'en' | 'es';
+export type SupportedLanguage = 'fr' | 'en' | 'es' | 'ht';
 
 export type ArticleBadge = 'Exclusif' | 'Enquête' | 'Analyse' | 'Opinion' | 'Fact-check' | null;
 

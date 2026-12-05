@@ -21,8 +21,10 @@ import {
   createCmsUserApi,
   createCmsVideoApi,
   createCommentApi,
+  createLiveBlogApi,
   createNewsletterCampaignApi,
   createPollApi,
+  deleteAvatarApi,
   deleteCmsArticleApi,
   deleteCmsCategoryApi,
   deleteCmsMediaApi,
@@ -82,6 +84,7 @@ import {
   updateCmsSettingsApi,
   updateCmsUserApi,
   updateProfileApi,
+  uploadAvatarApi,
   uploadCmsMediaApi,
   verifyEmailApi,
   voteCommentApi,
@@ -159,7 +162,7 @@ const DEFAULT_SETTINGS: SiteSettings = {
   primaryColor: '#102A43',
   accentColor: '#B91C1C',
   defaultLanguage: 'fr',
-  supportedLanguages: ['fr', 'en', 'es'],
+  supportedLanguages: ['fr', 'en', 'es', 'ht'],
   contactEmail: 'redaction@exemple.org',
   legalPublisher: 'Éditeur indépendant de démonstration',
   legalAddress: 'Adresse configurable dans la console',
@@ -262,6 +265,8 @@ interface EditorialContextValue {
     interests?: CategorySlug[];
     notificationsEnabled?: boolean;
   }) => Promise<void>;
+  uploadAvatar: (file: File) => Promise<AuthUser>;
+  deleteAvatar: () => Promise<AuthUser>;
   exportGdprData: () => Promise<Record<string, unknown>>;
   deleteReaderAccount: () => Promise<void>;
   toggleFavorite: (articleId: string) => Promise<void>;
@@ -316,7 +321,12 @@ interface EditorialContextValue {
   ) => Promise<CategoryInfo | null>;
   deleteCategory: (slug: CategorySlug) => Promise<boolean>;
   addCategorySubtopic: (slug: CategorySlug, subtopic: string) => Promise<void>;
-  addJournalist: (journalist: Journalist) => Promise<void>;
+  addJournalist: (journalist: Journalist) => Promise<Journalist | null>;
+  createLiveBlog: (input: {
+    title: string;
+    summary: string;
+    category: CategorySlug;
+  }) => Promise<LiveBlog | null>;
   createPoll: (question: string, category: CategorySlug, options: string[]) => Promise<void>;
   createNewsletterCampaign: (input: {
     subject: string;
@@ -774,6 +784,24 @@ export const EditorialProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     [pushToast, queryClient]
   );
 
+  const uploadAvatar = useCallback(
+    async (file: File) => {
+      const updated = await uploadAvatarApi(file);
+      queryClient.setQueryData(['auth', 'me'], updated);
+      return updated;
+    },
+    [queryClient]
+  );
+
+  const deleteAvatar = useCallback(
+    async () => {
+      const updated = await deleteAvatarApi();
+      queryClient.setQueryData(['auth', 'me'], updated);
+      return updated;
+    },
+    [queryClient]
+  );
+
   const exportGdprData = useCallback(async () => {
     const data = await exportGdprApi();
     pushToast('Export RGPD prêt au téléchargement.', 'success');
@@ -1187,13 +1215,34 @@ export const EditorialProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   );
 
   const addJournalist = useCallback(
-    async (journalist: Journalist) => {
+    async (journalist: Journalist): Promise<Journalist | null> => {
       try {
-        await addJournalistApi(journalist);
+        const created = await addJournalistApi(journalist);
         await queryClient.invalidateQueries({ queryKey: ['public', 'frontpage'] });
         pushToast('Profil journaliste ajouté.', 'success');
+        return created;
       } catch (err) {
         handleApiError(err);
+        return null;
+      }
+    },
+    [handleApiError, pushToast, queryClient]
+  );
+
+  const createLiveBlog = useCallback(
+    async (input: {
+      title: string;
+      summary: string;
+      category: CategorySlug;
+    }): Promise<LiveBlog | null> => {
+      try {
+        const created = await createLiveBlogApi(input);
+        await queryClient.invalidateQueries({ queryKey: ['public', 'frontpage'] });
+        pushToast(`Fil en direct « ${created.title} » créé.`, 'success');
+        return created;
+      } catch (err) {
+        handleApiError(err);
+        return null;
       }
     },
     [handleApiError, pushToast, queryClient]
@@ -1479,7 +1528,9 @@ export const EditorialProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const settings = businessQuery.data?.settings ?? DEFAULT_SETTINGS;
   const language: SupportedLanguage = useMemo(() => {
     const candidate = explicitLanguage || normalizeLanguageCode(settings.defaultLanguage);
-    const allowed = settings.supportedLanguages?.length ? settings.supportedLanguages : ['fr', 'en', 'es'];
+    const allowed = settings.supportedLanguages?.length
+      ? settings.supportedLanguages
+      : ['fr', 'en', 'es', 'ht'];
     return allowed.includes(candidate) ? candidate : normalizeLanguageCode(settings.defaultLanguage);
   }, [explicitLanguage, settings.defaultLanguage, settings.supportedLanguages]);
 
@@ -1588,6 +1639,8 @@ export const EditorialProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     confirmGoogleMergeEmail,
     unlinkGoogleAccount,
     updateProfile,
+    uploadAvatar,
+    deleteAvatar,
     exportGdprData,
     deleteReaderAccount,
     toggleFavorite,
@@ -1616,6 +1669,7 @@ export const EditorialProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     deleteCategory,
     addCategorySubtopic,
     addJournalist,
+    createLiveBlog,
     createPoll,
     createNewsletterCampaign,
     toggleAdStatus,

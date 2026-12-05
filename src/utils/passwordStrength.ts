@@ -197,6 +197,26 @@ const PWD_UI_STRINGS: Record<
     commonWarn: 'Esta contraseña es demasiado común.',
     completeWarn: 'Completa todos los requisitos siguientes para validar tu contraseña.',
   },
+  ht: {
+    checks: {
+      minLength: 'Omwen 8 karaktè',
+      uppercase: 'Yon lèt majiskil',
+      lowercase: 'Yon lèt miniskil',
+      digit: 'Yon chif',
+      special: 'Yon karaktè espesyal (egz. ! @ # ?)',
+      notPersonal: 'Diferan ak imèl ou ak non konplè ou',
+      notCommon: 'Pa fè pati modpas moun itilize twòp',
+    },
+    levels: {
+      tres_faible: 'Trè fèb',
+      faible: 'Fèb',
+      moyen: 'Mwayen',
+      fort: 'Fò',
+    },
+    personalWarn: 'Evite mete non ou oswa adrès imèl ou ladan l.',
+    commonWarn: 'Modpas sa a twò kouran.',
+    completeWarn: 'Ranpli tout kritè ki anba yo pou valide modpas ou a.',
+  },
 };
 
 export function evaluatePassword(

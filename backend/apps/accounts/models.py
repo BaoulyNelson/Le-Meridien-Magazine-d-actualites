@@ -47,7 +47,8 @@ class User(AbstractBaseUser, PermissionsMixin):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     email = models.EmailField(unique=True, db_index=True)
     full_name = models.CharField(max_length=150)
-    avatar_url = models.URLField(max_length=500, blank=True, default="")
+    avatar_url = models.CharField(max_length=500, blank=True, default="")
+    avatar_file = models.FileField(upload_to="avatars/%Y/%m/", null=True, blank=True)
     role = models.CharField(
         max_length=32,
         choices=UserRole.choices,

@@ -41,6 +41,7 @@ class SocialAccountPublicSerializer(serializers.ModelSerializer):
 
 
 class UserPublicSerializer(serializers.ModelSerializer):
+    avatar_url = serializers.SerializerMethodField()
     permissions = serializers.SerializerMethodField()
     subscription_plan_id = serializers.SerializerMethodField()
     interests = serializers.SerializerMethodField()
@@ -75,6 +76,14 @@ class UserPublicSerializer(serializers.ModelSerializer):
             "email_verified",
             "created_at",
         ]
+
+    def get_avatar_url(self, obj: User) -> str:
+        if getattr(obj, "avatar_file", None):
+            try:
+                return obj.avatar_file.url
+            except ValueError:
+                pass
+        return obj.avatar_url or ""
 
     def get_permissions(self, obj: User) -> dict[str, bool]:
         if obj.is_superuser:

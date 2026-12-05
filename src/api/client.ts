@@ -601,10 +601,15 @@ export function mapActivityLog(raw: Record<string, any>): ActivityLog {
 
 export function mapSiteSettings(raw: Record<string, any>): SiteSettings {
   const sl = raw.social_links || {};
-  const rawSupported = Array.isArray(raw.supported_languages) ? raw.supported_languages : ['fr', 'en', 'es'];
+  const rawSupported = Array.isArray(raw.supported_languages)
+    ? raw.supported_languages
+    : ['fr', 'en', 'es', 'ht'];
   const supported = rawSupported
     .map((l: unknown) => String(l).split('-')[0].toLowerCase())
-    .filter((l: string): l is 'fr' | 'en' | 'es' => l === 'fr' || l === 'en' || l === 'es');
+    .filter(
+      (l: string): l is 'fr' | 'en' | 'es' | 'ht' =>
+        l === 'fr' || l === 'en' || l === 'es' || l === 'ht'
+    );
   return {
     magazineName: String(raw.magazine_name || 'Le Méridien'),
     slogan: String(raw.slogan || "L'information vérifiée, le recul en plus."),
@@ -615,7 +620,7 @@ export function mapSiteSettings(raw: Record<string, any>): SiteSettings {
     primaryColor: String(raw.primary_color || '#102A43'),
     accentColor: String(raw.accent_color || '#B91C1C'),
     defaultLanguage: String(raw.default_language || 'fr').split('-')[0].toLowerCase(),
-    supportedLanguages: supported.length > 0 ? supported : ['fr', 'en', 'es'],
+    supportedLanguages: supported.length > 0 ? supported : ['fr', 'en', 'es', 'ht'],
     contactEmail: String(raw.contact_email || ''),
     legalPublisher: String(raw.legal_publisher || ''),
     legalAddress: String(raw.legal_address || ''),

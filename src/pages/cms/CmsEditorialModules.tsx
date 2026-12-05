@@ -1,5 +1,5 @@
 /* Modules CMS 1 à 5 : Tableau de bord, Liste d'articles, Éditeur professionnel (ETag/409), Workflow et Planning */
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
@@ -14,6 +14,7 @@ import {
   Send,
   Smartphone,
   Trash2,
+  Upload,
 } from 'lucide-react';
 import {
   Area,
@@ -25,6 +26,11 @@ import {
   YAxis,
 } from 'recharts';
 import { ApiError } from '../../api/client';
+import {
+  QuickCreateAuthorModal,
+  QuickCreateCategoryModal,
+  QuickCreateSubtopicModal,
+} from '../../components/cms/QuickForeignKeyModals';
 import { EditorialImage } from '../../components/common/EditorialImage';
 import { useEditorial } from '../../context/EditorialContext';
 import { fetchCmsArticleById } from '../../hooks/useEditorialApi';
@@ -441,6 +447,7 @@ export const CmsArticleEditorModule: React.FC<{
     language,
     saveArticle,
     changeArticleStatus,
+    uploadMediaAsset,
     pushToast,
   } = useEditorial();
 
@@ -496,6 +503,12 @@ export const CmsArticleEditorModule: React.FC<{
   const [loadingDetail, setLoadingDetail] = useState(Boolean(editingId));
   const [conflictError, setConflictError] = useState(false);
   const [showMediaPicker, setShowMediaPicker] = useState(false);
+  const [showQuickCat, setShowQuickCat] = useState(false);
+  const [showQuickSubtopic, setShowQuickSubtopic] = useState(false);
+  const [showQuickAuthor, setShowQuickAuthor] = useState(false);
+  const [uploadingCover, setUploadingCover] = useState(false);
+  const coverInputRef = useRef<HTMLInputElement | null>(null);
+  const scheduleInputRef = useRef<HTMLInputElement | null>(null);
 
   const loadFromServer = useCallback(async (id: string) => {
     setLoadingDetail(true);
@@ -597,20 +610,63 @@ export const CmsArticleEditorModule: React.FC<{
     }));
   };
 
+  const handleQuickCoverUpload = async (file: File | null) => {
+    if (!file) return;
+    const allowedMimes = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif'];
+    const lowerName = file.name.toLowerCase();
+    if (
+      !allowedMimes.includes(file.type) ||
+      lowerName.endsWith('.svg') ||
+      lowerName.endsWith('.svgz')
+    ) {
+      pushToast('Format image non pris en charge (PNG, JPG, WebP, GIF, AVIF uniquement).', 'warning');
+      return;
+    }
+    setUploadingCover(true);
+    try {
+      const created = await uploadMediaAsset({
+        title: draft.title.trim() || file.name,
+        assetType: 'image',
+        caption: draft.imageCaption || '',
+        credit: draft.imageCredit || '',
+        file,
+      });
+      if (created?.url) {
+        setDraft((prev) => ({
+          ...prev,
+          image: created.url,
+          imageCaption: prev.imageCaption || created.caption,
+          imageCredit: prev.imageCredit || created.credit,
+        }));
+      }
+    } finally {
+      setUploadingCover(false);
+      if (coverInputRef.current) {
+        coverInputRef.current.value = '';
+      }
+    }
+  };
+
   const handleSave = async (nextStatus?: ArticleStatus) => {
     if (!draft.title.trim()) {
       pushToast('Veuillez saisir un titre avant d’enregistrer.', 'warning');
       return;
     }
+    if (!draft.category) {
+      pushToast('Veuillez sélectionner ou créer une rubrique avant d’enregistrer.', 'warning');
+      return;
+    }
     if (!draft.authorId) {
-      pushToast('Veuillez sélectionner un auteur principal.', 'warning');
+      pushToast('Veuillez sélectionner ou créer un auteur principal.', 'warning');
       return;
     }
     if (nextStatus === 'programme' && !draft.scheduledFor) {
       pushToast(
-        'Veuillez sélectionner une date et une heure pour programmer la publication.',
+        'Veuillez sélectionner une date et une heure dans « Programmer la publication » ci-dessous.',
         'warning'
       );
+      scheduleInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      scheduleInputRef.current?.focus();
       return;
     }
     setSaving(true);
@@ -726,8 +782,7 @@ export const CmsArticleEditorModule: React.FC<{
             </button>
           )}
           {((!editingId && permissions.canPublish) ||
-            (editingId && (draft.allowedTransitions || []).includes('programme'))) &&
-            Boolean(draft.scheduledFor) && (
+            (editingId && (draft.allowedTransitions || []).includes('programme'))) && (
               <button
                 type="button"
                 disabled={saving}
@@ -1007,45 +1062,72 @@ export const CmsArticleEditorModule: React.FC<{
           <div className="p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-3 text-xs">
             <h2 className="font-editorial text-lg font-bold">Classement & Options</h2>
 
-            <label className="block">
-              <span className="text-[#57534E] block mb-1">Rubrique</span>
-              <select
-                value={draft.category}
-                onChange={(e) => {
-                  const nextSlug = e.target.value as CategorySlug;
-                  const nextCat = categories.find((c) => c.slug === nextSlug);
-                  const nextSub =
-                    nextCat && nextCat.subtopics.length > 0 && !nextCat.subtopics.includes(draft.subtopic)
-                      ? nextCat.subtopics[0]
-                      : draft.subtopic;
-                  setDraft({ ...draft, category: nextSlug, subtopic: nextSub });
-                }}
-                className="w-full p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
-              >
-                {categories.map((c) => (
-                  <option key={c.slug} value={c.slug}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="block">
+              <span className="text-[#57534E] block mb-1">Rubrique *</span>
+              <div className="flex items-center gap-1.5">
+                <select
+                  value={draft.category}
+                  onChange={(e) => {
+                    const nextSlug = e.target.value as CategorySlug;
+                    const nextCat = categories.find((c) => c.slug === nextSlug);
+                    const nextSub =
+                      nextCat && nextCat.subtopics.length > 0 && !nextCat.subtopics.includes(draft.subtopic)
+                        ? nextCat.subtopics[0]
+                        : draft.subtopic;
+                    setDraft({ ...draft, category: nextSlug, subtopic: nextSub });
+                  }}
+                  className="flex-1 p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+                >
+                  {categories.length === 0 && <option value="">— Aucune rubrique —</option>}
+                  {categories.map((c) => (
+                    <option key={c.slug} value={c.slug}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+                {permissions.canPublish && (
+                  <button
+                    type="button"
+                    onClick={() => setShowQuickCat(true)}
+                    title="Ajouter une nouvelle rubrique"
+                    aria-label="Ajouter une nouvelle rubrique"
+                    className="p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-[#FAF8F4] dark:bg-[#0D1014] hover:border-[#102A43] text-[#102A43] dark:text-sky-300 shrink-0"
+                  >
+                    <Plus className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            </div>
 
-            <label className="block">
+            <div className="block">
               <span className="text-[#57534E] block mb-1">Sous-rubrique</span>
-              <input
-                type="text"
-                list="cms-article-subtopics"
-                value={draft.subtopic}
-                onChange={(e) => setDraft({ ...draft, subtopic: e.target.value })}
-                placeholder="Ex. Analyse, Institutions..."
-                className="w-full p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
-              />
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  list="cms-article-subtopics"
+                  value={draft.subtopic}
+                  onChange={(e) => setDraft({ ...draft, subtopic: e.target.value })}
+                  placeholder="Ex. Analyse, Institutions..."
+                  className="flex-1 p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+                />
+                {permissions.canPublish && draft.category && (
+                  <button
+                    type="button"
+                    onClick={() => setShowQuickSubtopic(true)}
+                    title="Ajouter une sous-rubrique à cette rubrique"
+                    aria-label="Ajouter une sous-rubrique"
+                    className="p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-[#FAF8F4] dark:bg-[#0D1014] hover:border-[#102A43] text-[#102A43] dark:text-sky-300 shrink-0"
+                  >
+                    <Plus className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
               <datalist id="cms-article-subtopics">
                 {(categories.find((c) => c.slug === draft.category)?.subtopics || []).map((s) => (
                   <option key={s} value={s} />
                 ))}
               </datalist>
-            </label>
+            </div>
 
             <label className="block">
               <span className="text-[#57534E] block mb-1">Badge éditorial</span>
@@ -1065,20 +1147,34 @@ export const CmsArticleEditorModule: React.FC<{
               </select>
             </label>
 
-            <label className="block">
-              <span className="text-[#57534E] block mb-1">Auteur principal</span>
-              <select
-                value={draft.authorId}
-                onChange={(e) => setDraft({ ...draft, authorId: e.target.value })}
-                className="w-full p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
-              >
-                {journalists.map((j) => (
-                  <option key={j.id} value={j.id}>
-                    {j.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="block">
+              <span className="text-[#57534E] block mb-1">Auteur principal *</span>
+              <div className="flex items-center gap-1.5">
+                <select
+                  value={draft.authorId}
+                  onChange={(e) => setDraft({ ...draft, authorId: e.target.value })}
+                  className="flex-1 p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+                >
+                  {journalists.length === 0 && <option value="">— Aucun auteur —</option>}
+                  {journalists.map((j) => (
+                    <option key={j.id} value={j.id}>
+                      {j.name}
+                    </option>
+                  ))}
+                </select>
+                {permissions.canPublish && (
+                  <button
+                    type="button"
+                    onClick={() => setShowQuickAuthor(true)}
+                    title="Ajouter un nouvel auteur / journaliste"
+                    aria-label="Ajouter un nouvel auteur"
+                    className="p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-[#FAF8F4] dark:bg-[#0D1014] hover:border-[#102A43] text-[#102A43] dark:text-sky-300 shrink-0"
+                  >
+                    <Plus className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            </div>
 
             <label className="block">
               <span className="text-[#57534E] block mb-1">Mots-clés (séparés par des virgules)</span>
@@ -1093,6 +1189,7 @@ export const CmsArticleEditorModule: React.FC<{
             <label className="block">
               <span className="text-[#57534E] block mb-1">Programmer la publication</span>
               <input
+                ref={scheduleInputRef}
                 type="datetime-local"
                 value={draft.scheduledFor ? draft.scheduledFor.slice(0, 16) : ''}
                 onChange={(e) => setDraft({ ...draft, scheduledFor: e.target.value })}
@@ -1130,15 +1227,38 @@ export const CmsArticleEditorModule: React.FC<{
 
           {/* Image principale & sélecteur médiathèque */}
           <div className="p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-3 text-xs">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <h2 className="font-editorial text-lg font-bold">Image principale</h2>
-              <button
-                type="button"
-                onClick={() => setShowMediaPicker((v) => !v)}
-                className="underline font-semibold"
-              >
-                {showMediaPicker ? 'Fermer' : 'Médiathèque'}
-              </button>
+              <div className="flex items-center gap-2">
+                {permissions.canManageMedia && (
+                  <>
+                    <input
+                      ref={coverInputRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+                      className="hidden"
+                      onChange={(e) => void handleQuickCoverUpload(e.target.files?.[0] || null)}
+                    />
+                    <button
+                      type="button"
+                      disabled={uploadingCover}
+                      onClick={() => coverInputRef.current?.click()}
+                      title="Importer une nouvelle image"
+                      className="inline-flex items-center gap-1 px-2 py-1 border border-[#D6CEBE] dark:border-[#2C333F] hover:border-[#102A43] font-semibold disabled:opacity-60"
+                    >
+                      <Upload className="w-3 h-3" />
+                      <span>{uploadingCover ? '...' : '+ Importer'}</span>
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowMediaPicker((v) => !v)}
+                  className="underline font-semibold"
+                >
+                  {showMediaPicker ? 'Fermer' : 'Médiathèque'}
+                </button>
+              </div>
             </div>
             {draft.image && (
               <EditorialImage src={draft.image} alt={draft.title || 'Aperçu'} aspectClass="aspect-[16/9]" />
@@ -1245,6 +1365,31 @@ export const CmsArticleEditorModule: React.FC<{
           </div>
         </div>
       </div>
+
+      <QuickCreateCategoryModal
+        open={showQuickCat}
+        onClose={() => setShowQuickCat(false)}
+        onCreated={(created) =>
+          setDraft((prev) => ({
+            ...prev,
+            category: created.slug,
+            subtopic: created.subtopics[0] || prev.subtopic,
+          }))
+        }
+      />
+      <QuickCreateSubtopicModal
+        open={showQuickSubtopic}
+        categorySlug={draft.category}
+        categoryName={categories.find((c) => c.slug === draft.category)?.name}
+        onClose={() => setShowQuickSubtopic(false)}
+        onCreated={(sub) => setDraft((prev) => ({ ...prev, subtopic: sub }))}
+      />
+      <QuickCreateAuthorModal
+        open={showQuickAuthor}
+        defaultBeat={draft.category}
+        onClose={() => setShowQuickAuthor(false)}
+        onCreated={(created) => setDraft((prev) => ({ ...prev, authorId: created.id }))}
+      />
     </div>
   );
 };
@@ -1431,21 +1576,79 @@ export const CmsWorkflowModule: React.FC<{ onOpenEditor: (id: string) => void }>
 };
 
 /* 5. PLANNING ÉDITORIAL */
-export const CmsPlanningModule: React.FC<{ onOpenEditor: (id: string) => void }> = ({
+function getDefaultTomorrowLocal(): string {
+  const d = new Date(Date.now() + 86400_000);
+  d.setHours(8, 0, 0, 0);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+export const CmsPlanningModule: React.FC<{ onOpenEditor: (id?: string) => void }> = ({
   onOpenEditor,
 }) => {
-  const { articles, texts, language } = useEditorial();
-  const scheduledAndRecent = useMemo(
-    () =>
-      [...articles]
-        .filter((a) => a.status === 'programme' || a.status === 'valide' || a.status === 'relecture' || a.status === 'publie')
-        .slice(0, 14),
+  const { articles, texts, language, permissions, changeArticleStatus, pushToast } = useEditorial();
+  const [showSchedulePanel, setShowSchedulePanel] = useState(false);
+  const [selectedArticleId, setSelectedArticleId] = useState('');
+  const [scheduledDateTime, setScheduledDateTime] = useState(getDefaultTomorrowLocal);
+  const [submitting, setSubmitting] = useState(false);
+
+  const schedulableArticles = useMemo(
+    () => articles.filter((a) => (a.allowedTransitions || []).includes('programme')),
     [articles]
   );
 
+  useEffect(() => {
+    if (!selectedArticleId && schedulableArticles.length > 0) {
+      setSelectedArticleId(schedulableArticles[0].id);
+    }
+  }, [selectedArticleId, schedulableArticles]);
+
+  const scheduledAndRecent = useMemo(() => {
+    const rank: Record<ArticleStatus, number> = {
+      programme: 0,
+      valide: 1,
+      relecture: 2,
+      brouillon: 3,
+      publie: 4,
+      archive: 5,
+    };
+    return [...articles]
+      .filter((a) => a.status !== 'archive')
+      .sort((a, b) => rank[a.status] - rank[b.status])
+      .slice(0, 24);
+  }, [articles]);
+
+  const openScheduleFor = (articleId: string) => {
+    setSelectedArticleId(articleId);
+    if (!scheduledDateTime) {
+      setScheduledDateTime(getDefaultTomorrowLocal());
+    }
+    setShowSchedulePanel(true);
+  };
+
+  const handleConfirmSchedule = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedArticleId) {
+      pushToast('Sélectionnez un article à planifier.', 'warning');
+      return;
+    }
+    if (!scheduledDateTime) {
+      pushToast('Choisissez une date et une heure de publication.', 'warning');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const iso = new Date(scheduledDateTime).toISOString();
+      await changeArticleStatus(selectedArticleId, 'programme', iso);
+      setShowSchedulePanel(false);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="font-editorial text-3xl font-bold flex items-center gap-2">
             <Calendar className="w-6 h-6" />
@@ -1455,28 +1658,158 @@ export const CmsPlanningModule: React.FC<{ onOpenEditor: (id: string) => void }>
             Calendrier des sorties programmées, validations à venir et publications récentes.
           </p>
         </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {permissions.canPublish && (
+            <button
+              type="button"
+              onClick={() => setShowSchedulePanel((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#7C2D12] text-white hover:bg-[#9A3412]"
+            >
+              <Calendar className="w-4 h-4" />
+              <span>{showSchedulePanel ? 'Fermer le planificateur' : 'Planifier une publication'}</span>
+            </button>
+          )}
+          {permissions.canWrite && (
+            <button
+              type="button"
+              onClick={() => onOpenEditor()}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#102A43] text-white hover:bg-[#163A5F]"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Nouvel article</span>
+            </button>
+          )}
+        </div>
       </div>
 
+      {permissions.canPublish && showSchedulePanel && (
+        <form
+          onSubmit={handleConfirmSchedule}
+          className="p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-4 text-xs w-full"
+        >
+          <h2 className="font-editorial text-xl font-bold">Programmer la sortie d’un article</h2>
+          {schedulableArticles.length === 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 text-[#57534E]">
+              <span>Aucun brouillon ou article en relecture disponible à planifier pour le moment.</span>
+              {permissions.canWrite && (
+                <button
+                  type="button"
+                  onClick={() => onOpenEditor()}
+                  className="px-3 py-1.5 bg-[#102A43] text-white font-semibold"
+                >
+                  Rédiger un article
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+              <label className="md:col-span-6 block">
+                <span className="text-[#57534E] dark:text-[#9CA3AF] block mb-1 font-medium">
+                  Article à planifier
+                </span>
+                <select
+                  value={selectedArticleId}
+                  onChange={(e) => setSelectedArticleId(e.target.value)}
+                  className="w-full p-2.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+                >
+                  {schedulableArticles.map((art) => (
+                    <option key={art.id} value={art.id}>
+                      [{texts.statuses[art.status]}] {art.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="md:col-span-4 block">
+                <span className="text-[#57534E] dark:text-[#9CA3AF] block mb-1 font-medium">
+                  Date et heure de mise en ligne
+                </span>
+                <input
+                  type="datetime-local"
+                  required
+                  value={scheduledDateTime}
+                  onChange={(e) => setScheduledDateTime(e.target.value)}
+                  className="w-full p-2.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+                />
+              </label>
+              <div className="md:col-span-2">
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full px-4 py-2.5 bg-[#7C2D12] text-white font-semibold hover:bg-[#9A3412] disabled:opacity-60"
+                >
+                  {submitting ? 'Planification...' : 'Planifier'}
+                </button>
+              </div>
+            </div>
+          )}
+        </form>
+      )}
+
       <div className="bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] divide-y divide-[#E2DDD3] dark:divide-[#262C36]">
-        {scheduledAndRecent.map((art) => (
-          <div key={art.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <span className="text-xs uppercase tracking-wider font-semibold text-[#102A43] dark:text-sky-300">
-                {texts.statuses[art.status]} · {art.category}
-              </span>
-              <button
-                type="button"
-                onClick={() => onOpenEditor(art.id)}
-                className="block font-editorial text-lg font-bold text-left hover:underline mt-0.5"
-              >
-                {art.title}
-              </button>
+        {scheduledAndRecent.map((art) => {
+          const canSchedule = (art.allowedTransitions || []).includes('programme');
+          const canPublishNow = (art.allowedTransitions || []).includes('publie');
+          const canUnschedule =
+            art.status === 'programme' && (art.allowedTransitions || []).includes('brouillon');
+          return (
+            <div key={art.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <span
+                  className={`text-xs uppercase tracking-wider font-semibold ${
+                    art.status === 'programme'
+                      ? 'text-[#7C2D12] dark:text-amber-300'
+                      : 'text-[#102A43] dark:text-sky-300'
+                  }`}
+                >
+                  {texts.statuses[art.status]} · {art.category}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onOpenEditor(art.id)}
+                  className="block font-editorial text-lg font-bold text-left hover:underline mt-0.5"
+                >
+                  {art.title}
+                </button>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <span className="text-xs text-[#57534E] tabular-nums mr-1">
+                  {art.status === 'programme' && art.scheduledFor
+                    ? `Prévu le ${formatFrenchDate(art.scheduledFor, true, language)}`
+                    : formatFrenchDate(art.scheduledFor || art.publishedAt, true, language)}
+                </span>
+                {permissions.canPublish && canSchedule && (
+                  <button
+                    type="button"
+                    onClick={() => openScheduleFor(art.id)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold bg-[#7C2D12] text-white hover:bg-[#9A3412]"
+                  >
+                    <Calendar className="w-3.5 h-3.5" />
+                    <span>Planifier</span>
+                  </button>
+                )}
+                {art.status === 'programme' && canPublishNow && (
+                  <button
+                    type="button"
+                    onClick={() => void changeArticleStatus(art.id, 'publie')}
+                    className="px-2.5 py-1 text-xs font-semibold bg-[#B91C1C] text-white"
+                  >
+                    Publier
+                  </button>
+                )}
+                {canUnschedule && (
+                  <button
+                    type="button"
+                    onClick={() => void changeArticleStatus(art.id, 'brouillon')}
+                    className="px-2.5 py-1 text-xs border border-[#D6CEBE] dark:border-[#2C333F]"
+                  >
+                    Déprogrammer
+                  </button>
+                )}
+              </div>
             </div>
-            <div className="text-xs text-[#57534E] tabular-nums shrink-0">
-              {formatFrenchDate(art.scheduledFor || art.publishedAt, true, language)}
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

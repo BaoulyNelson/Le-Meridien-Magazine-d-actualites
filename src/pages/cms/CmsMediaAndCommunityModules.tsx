@@ -24,6 +24,10 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import {
+  QuickCreateCategoryModal,
+  QuickCreateLiveBlogModal,
+} from '../../components/cms/QuickForeignKeyModals';
 import { EditorialImage } from '../../components/common/EditorialImage';
 import { useEditorial } from '../../context/EditorialContext';
 import { CategoryInfo, CategorySlug, KeyFigurePoint, MediaAsset } from '../../types/editorial';
@@ -1179,10 +1183,18 @@ export const CmsTaxonomyModule: React.FC = () => {
 
 /* 8. AUTEURS ET ÉQUIPE */
 export const CmsTeamModule: React.FC = () => {
-  const { journalists, categories, settings, addJournalist } = useEditorial();
+  const { journalists, categories, settings, permissions, addJournalist } = useEditorial();
   const [name, setName] = useState('');
   const [role, setRole] = useState('Journaliste');
+  const [beat, setBeat] = useState<CategorySlug>(categories[0]?.slug || '');
   const [location, setLocation] = useState('');
+  const [showQuickCat, setShowQuickCat] = useState(false);
+
+  useEffect(() => {
+    if (!beat && categories.length > 0) {
+      setBeat(categories[0].slug);
+    }
+  }, [beat, categories]);
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
@@ -1198,7 +1210,7 @@ export const CmsTeamModule: React.FC = () => {
       bio: `Membre de la rédaction — ${settings.magazineName}.`,
       initials: initials || 'RD',
       avatarBg: settings.primaryColor || '#102A43',
-      beat: categories[0]?.slug || '',
+      beat: beat || '',
       email: `${localSlug}@${domainSlug}.org`,
       location: location.trim(),
       articleCount: 0,
@@ -1225,6 +1237,32 @@ export const CmsTeamModule: React.FC = () => {
           placeholder="Fonction"
           className="px-3 py-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
         />
+        <div className="flex items-center gap-1.5">
+          <select
+            aria-label="Rubrique principale"
+            value={beat}
+            onChange={(e) => setBeat(e.target.value)}
+            className="px-3 py-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+          >
+            <option value="">Toutes / Aucune rubrique</option>
+            {categories.map((c) => (
+              <option key={c.slug} value={c.slug}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+          {permissions.canPublish && (
+            <button
+              type="button"
+              onClick={() => setShowQuickCat(true)}
+              title="Créer une nouvelle rubrique"
+              aria-label="Créer une nouvelle rubrique"
+              className="p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-[#FAF8F4] dark:bg-[#0D1014] hover:border-[#102A43] text-[#102A43] dark:text-sky-300 shrink-0"
+            >
+              <Plus className="w-4 h-4" />
+            </button>
+          )}
+        </div>
         <input
           type="text"
           value={location}
@@ -1236,6 +1274,11 @@ export const CmsTeamModule: React.FC = () => {
           Ajouter un journaliste
         </button>
       </form>
+      <QuickCreateCategoryModal
+        open={showQuickCat}
+        onClose={() => setShowQuickCat(false)}
+        onCreated={(created) => setBeat(created.slug)}
+      />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {journalists.map((j) => (
@@ -1660,7 +1703,7 @@ export const CmsFrontPageModule: React.FC = () => {
 
       <form
         onSubmit={handleSaveKeyFigure}
-        className="p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-4 text-xs max-w-2xl"
+        className="p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-4 text-xs w-full"
       >
         <h2 className="font-editorial text-xl font-bold">Chiffre du jour (page d’accueil)</h2>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -1739,11 +1782,12 @@ export const CmsFrontPageModule: React.FC = () => {
 
 /* 12. DERNIÈRE MINUTE & LIVE BLOG */
 export const CmsLiveModule: React.FC = () => {
-  const { liveBlogs, addLiveUpdate } = useEditorial();
+  const { liveBlogs, permissions, addLiveUpdate } = useEditorial();
   const [blogId, setBlogId] = useState(liveBlogs[0]?.id || '');
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [isKey, setIsKey] = useState(false);
+  const [showQuickLive, setShowQuickLive] = useState(false);
 
   useEffect(() => {
     if (!blogId && liveBlogs[0]?.id) {
@@ -1763,16 +1807,30 @@ export const CmsLiveModule: React.FC = () => {
   return (
     <div className="space-y-6">
       <h1 className="font-editorial text-3xl font-bold">Dernière minute & Live blog</h1>
-      <form onSubmit={handlePost} className="p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-3 text-xs max-w-2xl">
-        <select
-          value={blogId}
-          onChange={(e) => setBlogId(e.target.value)}
-          className="w-full p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
-        >
-          {liveBlogs.map((lb) => (
-            <option key={lb.id} value={lb.id}>{lb.title}</option>
-          ))}
-        </select>
+      <form onSubmit={handlePost} className="p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-3 text-xs w-full">
+        <div className="flex items-center gap-1.5">
+          <select
+            value={blogId}
+            onChange={(e) => setBlogId(e.target.value)}
+            className="flex-1 p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+          >
+            {liveBlogs.length === 0 && <option value="">— Aucun fil en direct —</option>}
+            {liveBlogs.map((lb) => (
+              <option key={lb.id} value={lb.id}>{lb.title}</option>
+            ))}
+          </select>
+          {permissions.canPublish && (
+            <button
+              type="button"
+              onClick={() => setShowQuickLive(true)}
+              title="Créer un nouveau fil en direct"
+              aria-label="Créer un nouveau fil en direct"
+              className="p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-[#FAF8F4] dark:bg-[#0D1014] hover:border-[#102A43] text-[#102A43] dark:text-sky-300 shrink-0"
+            >
+              <Plus className="w-4 h-4" />
+            </button>
+          )}
+        </div>
         <input
           type="text"
           value={title}
@@ -1795,6 +1853,12 @@ export const CmsLiveModule: React.FC = () => {
           Publier immédiatement
         </button>
       </form>
+
+      <QuickCreateLiveBlogModal
+        open={showQuickLive}
+        onClose={() => setShowQuickLive(false)}
+        onCreated={(created) => setBlogId(created.id)}
+      />
     </div>
   );
 };
@@ -1805,6 +1869,7 @@ export const CmsMultimediaModule: React.FC = () => {
     categories,
     settings,
     authUser,
+    permissions,
     videos,
     podcasts,
     galleries,
@@ -1818,6 +1883,7 @@ export const CmsMultimediaModule: React.FC = () => {
   const [opt1, setOpt1] = useState('');
   const [opt2, setOpt2] = useState('');
   const [cat, setCat] = useState<CategorySlug>(categories[0]?.slug || '');
+  const [catModalTarget, setCatModalTarget] = useState<'video' | 'poll' | null>(null);
 
   const [vidTitle, setVidTitle] = useState('');
   const [vidCat, setVidCat] = useState<CategorySlug>(categories[0]?.slug || '');
@@ -1929,18 +1995,32 @@ export const CmsMultimediaModule: React.FC = () => {
             placeholder="Titre du reportage vidéo"
             className="w-full p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
           />
-          <div className="grid grid-cols-2 gap-2">
-            <select
-              value={vidCat}
-              onChange={(e) => setVidCat(e.target.value as CategorySlug)}
-              className="p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
-            >
-              {categories.map((c) => (
-                <option key={c.slug} value={c.slug}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="flex items-center gap-1.5">
+              <select
+                value={vidCat}
+                onChange={(e) => setVidCat(e.target.value as CategorySlug)}
+                className="flex-1 p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+              >
+                {categories.length === 0 && <option value="">— Aucune rubrique —</option>}
+                {categories.map((c) => (
+                  <option key={c.slug} value={c.slug}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+              {permissions.canPublish && (
+                <button
+                  type="button"
+                  onClick={() => setCatModalTarget('video')}
+                  title="Créer une nouvelle rubrique"
+                  aria-label="Créer une nouvelle rubrique"
+                  className="p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-[#FAF8F4] dark:bg-[#0D1014] hover:border-[#102A43] text-[#102A43] dark:text-sky-300 shrink-0"
+                >
+                  <Plus className="w-4 h-4" />
+                </button>
+              )}
+            </div>
             <input
               type="text"
               value={vidDuration}
@@ -2062,7 +2142,7 @@ export const CmsMultimediaModule: React.FC = () => {
         </form>
       </div>
 
-      <form onSubmit={handleCreatePoll} className="p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-3 text-xs max-w-xl">
+      <form onSubmit={handleCreatePoll} className="p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-3 text-xs w-full">
         <h2 className="font-editorial text-xl font-bold flex items-center gap-2">
           <Plus className="w-4 h-4" />
           <span>Publier un nouveau sondage en Une</span>
@@ -2090,21 +2170,46 @@ export const CmsMultimediaModule: React.FC = () => {
             className="p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
           />
         </div>
-        <select
-          value={cat}
-          onChange={(e) => setCat(e.target.value as CategorySlug)}
-          className="p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
-        >
-          {categories.map((c) => (
-            <option key={c.slug} value={c.slug}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-        <button type="submit" className="ml-2 px-4 py-2 bg-[#102A43] text-white font-semibold">
-          Activer le sondage
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1.5">
+            <select
+              value={cat}
+              onChange={(e) => setCat(e.target.value as CategorySlug)}
+              className="p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+            >
+              {categories.length === 0 && <option value="">— Aucune rubrique —</option>}
+              {categories.map((c) => (
+                <option key={c.slug} value={c.slug}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+            {permissions.canPublish && (
+              <button
+                type="button"
+                onClick={() => setCatModalTarget('poll')}
+                title="Créer une nouvelle rubrique"
+                aria-label="Créer une nouvelle rubrique"
+                className="p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-[#FAF8F4] dark:bg-[#0D1014] hover:border-[#102A43] text-[#102A43] dark:text-sky-300 shrink-0"
+              >
+                <Plus className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+          <button type="submit" className="px-4 py-2 bg-[#102A43] text-white font-semibold">
+            Activer le sondage
+          </button>
+        </div>
       </form>
+
+      <QuickCreateCategoryModal
+        open={catModalTarget !== null}
+        onClose={() => setCatModalTarget(null)}
+        onCreated={(created) => {
+          if (catModalTarget === 'video') setVidCat(created.slug);
+          else if (catModalTarget === 'poll') setCat(created.slug);
+        }}
+      />
     </div>
   );
 };

@@ -5,7 +5,24 @@ const LOCALE_MAP: Record<SupportedLanguage, string> = {
   fr: 'fr-FR',
   en: 'en-US',
   es: 'es-ES',
+  ht: 'ht-HT',
 };
+
+const HT_WEEKDAYS = ['dimanch', 'lendi', 'madi', 'mèkredi', 'jedi', 'vandredi', 'samdi'];
+const HT_MONTHS = [
+  'janvye',
+  'fevriye',
+  'mas',
+  'avril',
+  'me',
+  'jen',
+  'jiyè',
+  'out',
+  'septanm',
+  'oktòb',
+  'novanm',
+  'desanm',
+];
 
 export function formatRelativeTime(isoDate: string, lang: SupportedLanguage = 'fr'): string {
   const now = Date.now();
@@ -15,23 +32,27 @@ export function formatRelativeTime(isoDate: string, lang: SupportedLanguage = 'f
   if (diffMin < 60) {
     if (lang === 'en') return `${diffMin} min ago`;
     if (lang === 'es') return `hace ${diffMin} min`;
+    if (lang === 'ht') return `sa gen ${diffMin} min`;
     return `il y a ${diffMin} min`;
   }
   const diffHours = Math.floor(diffMin / 60);
   if (diffHours < 24) {
     if (lang === 'en') return `${diffHours} h ago`;
     if (lang === 'es') return `hace ${diffHours} h`;
+    if (lang === 'ht') return `sa gen ${diffHours} èdtan`;
     return `il y a ${diffHours} h`;
   }
   const diffDays = Math.floor(diffHours / 24);
   if (diffDays === 1) {
     if (lang === 'en') return 'yesterday';
     if (lang === 'es') return 'ayer';
+    if (lang === 'ht') return 'yè';
     return 'hier';
   }
   if (diffDays < 7) {
     if (lang === 'en') return `${diffDays}d ago`;
     if (lang === 'es') return `hace ${diffDays} d`;
+    if (lang === 'ht') return `sa gen ${diffDays} jou`;
     return `il y a ${diffDays} j`;
   }
   return formatFrenchDate(isoDate, false, lang);
@@ -45,29 +66,37 @@ export function formatFrenchDate(
   const date = new Date(isoDate);
   if (Number.isNaN(date.getTime())) return isoDate;
   const locale = LOCALE_MAP[lang] || 'fr-FR';
-  const formatted = new Intl.DateTimeFormat(locale, {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  }).format(date);
+  const formatted =
+    lang === 'ht'
+      ? `${date.getDate()} ${HT_MONTHS[date.getMonth()]} ${date.getFullYear()}`
+      : new Intl.DateTimeFormat(locale, {
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+        }).format(date);
   if (!includeTime) return formatted;
-  const time = new Intl.DateTimeFormat(locale, {
+  const time = new Intl.DateTimeFormat(lang === 'ht' ? 'fr-FR' : locale, {
     hour: '2-digit',
     minute: '2-digit',
   }).format(date);
   if (lang === 'en') return `${formatted} at ${time}`;
   if (lang === 'es') return `${formatted} a las ${time}`;
+  if (lang === 'ht') return `${formatted} a ${time}`;
   return `${formatted} à ${time}`;
 }
 
 export function formatTodayHeader(lang: SupportedLanguage = 'fr'): string {
+  const now = new Date();
+  if (lang === 'ht') {
+    return `${HT_WEEKDAYS[now.getDay()]} ${now.getDate()} ${HT_MONTHS[now.getMonth()]} ${now.getFullYear()}`;
+  }
   const locale = LOCALE_MAP[lang] || 'fr-FR';
   return new Intl.DateTimeFormat(locale, {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
     year: 'numeric',
-  }).format(new Date());
+  }).format(now);
 }
 
 export function slugifyFrench(input: string): string {
@@ -80,7 +109,7 @@ export function slugifyFrench(input: string): string {
 }
 
 export function formatNumberFr(value: number, lang: SupportedLanguage = 'fr'): string {
-  const locale = LOCALE_MAP[lang] || 'fr-FR';
+  const locale = lang === 'ht' ? 'fr-FR' : LOCALE_MAP[lang] || 'fr-FR';
   return new Intl.NumberFormat(locale).format(value);
 }
 
