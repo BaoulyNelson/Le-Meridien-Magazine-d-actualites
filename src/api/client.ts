@@ -271,6 +271,7 @@ export function mapCategory(raw: Record<string, any>): CategoryInfo {
     description: String(raw.description || ''),
     subtopics: Array.isArray(raw.subtopics) ? raw.subtopics : [],
     accentColor: String(raw.accent_color || '#102A43'),
+    displayOrder: raw.display_order !== undefined ? Number(raw.display_order) : 0,
   };
 }
 
@@ -280,11 +281,11 @@ export function mapAuthor(raw: Record<string, any>): Journalist {
     name: String(raw.name || ''),
     role: String(raw.role_title || raw.role || 'Journaliste'),
     bio: String(raw.bio || ''),
-    initials: String(raw.initials || 'LM'),
+    initials: String(raw.initials || 'RD'),
     avatarBg: String(raw.avatar_bg || '#102A43'),
-    beat: (raw.beat || 'politique') as CategorySlug,
+    beat: String(raw.beat || '') as CategorySlug,
     email: String(raw.email || ''),
-    location: String(raw.location || 'Paris'),
+    location: String(raw.location || ''),
     articleCount: Number(raw.article_count ?? 0),
   };
 }
@@ -317,7 +318,7 @@ export function mapArticle(raw: Record<string, any>): Article {
     kicker: String(raw.kicker || ''),
     title: String(raw.title || ''),
     deck: String(raw.deck || ''),
-    category: (raw.category || 'politique') as CategorySlug,
+    category: String(raw.category || '') as CategorySlug,
     subtopic: String(raw.subtopic || ''),
     badge: (raw.badge ?? null) as Article['badge'],
     status: (raw.status || 'publie') as Article['status'],
@@ -365,7 +366,7 @@ export function mapDossier(raw: Record<string, any>): Dossier {
     subtitle: String(raw.subtitle || ''),
     description: String(raw.description || ''),
     coverImage: String(raw.cover_image || ''),
-    category: (raw.category || 'politique') as CategorySlug,
+    category: String(raw.category || '') as CategorySlug,
     articleIds: Array.isArray(raw.article_ids) ? raw.article_ids.map(String) : [],
     updatedAt: String(raw.updated_at || ''),
   };
@@ -377,7 +378,7 @@ export function mapLiveBlog(raw: Record<string, any>): LiveBlog {
     slug: String(raw.slug || ''),
     title: String(raw.title || ''),
     summary: String(raw.summary || ''),
-    category: (raw.category || 'politique') as CategorySlug,
+    category: String(raw.category || '') as CategorySlug,
     isActive: Boolean(raw.is_active),
     startedAt: String(raw.started_at || ''),
     updates: Array.isArray(raw.updates)
@@ -397,7 +398,7 @@ export function mapVideo(raw: Record<string, any>): VideoItem {
   return {
     id: String(raw.id),
     title: String(raw.title || ''),
-    category: (raw.category || 'politique') as CategorySlug,
+    category: String(raw.category || '') as CategorySlug,
     duration: String(raw.duration || '0:00'),
     publishedAt: String(raw.published_at || ''),
     thumbnail: String(raw.thumbnail || ''),
@@ -448,7 +449,7 @@ export function mapPoll(raw: Record<string, any>): Poll {
   return {
     id: String(raw.id),
     question: String(raw.question || ''),
-    category: (raw.category || 'politique') as CategorySlug,
+    category: String(raw.category || '') as CategorySlug,
     isActive: Boolean(raw.is_active),
     closesAt: String(raw.closes_at || ''),
     options: Array.isArray(raw.options)
@@ -561,8 +562,11 @@ export function mapMediaAsset(raw: Record<string, any>): MediaAsset {
   return {
     id: String(raw.id),
     title: String(raw.title || ''),
-    type: (raw.asset_type || raw.type || 'image') as MediaAsset['type'],
+    type: (raw.asset_type || raw.type || 'document') as MediaAsset['type'],
     url: String(raw.url || ''),
+    mimeType: raw.mime_type ? String(raw.mime_type) : undefined,
+    originalFilename: raw.original_filename ? String(raw.original_filename) : undefined,
+    fileSize: raw.file_size !== undefined ? Number(raw.file_size) : undefined,
     caption: String(raw.caption || ''),
     credit: String(raw.credit || ''),
     uploadedAt: String(raw.uploaded_at || ''),
@@ -597,23 +601,36 @@ export function mapActivityLog(raw: Record<string, any>): ActivityLog {
 
 export function mapSiteSettings(raw: Record<string, any>): SiteSettings {
   const sl = raw.social_links || {};
+  const rawSupported = Array.isArray(raw.supported_languages) ? raw.supported_languages : ['fr', 'en', 'es'];
+  const supported = rawSupported
+    .map((l: unknown) => String(l).split('-')[0].toLowerCase())
+    .filter((l: string): l is 'fr' | 'en' | 'es' => l === 'fr' || l === 'en' || l === 'es');
   return {
     magazineName: String(raw.magazine_name || 'Le Méridien'),
     slogan: String(raw.slogan || "L'information vérifiée, le recul en plus."),
+    editionLabel: String(raw.edition_label || 'Édition numérique internationale'),
     regionCoverage: String(raw.region_coverage || ''),
+    logoUrl: String(raw.logo_url || ''),
+    faviconUrl: String(raw.favicon_url || ''),
     primaryColor: String(raw.primary_color || '#102A43'),
     accentColor: String(raw.accent_color || '#B91C1C'),
-    defaultLanguage: String(raw.default_language || 'fr'),
+    defaultLanguage: String(raw.default_language || 'fr').split('-')[0].toLowerCase(),
+    supportedLanguages: supported.length > 0 ? supported : ['fr', 'en', 'es'],
+    contactEmail: String(raw.contact_email || ''),
+    legalPublisher: String(raw.legal_publisher || ''),
+    legalAddress: String(raw.legal_address || ''),
+    demoDisclaimer: String(raw.demo_disclaimer || ''),
     seoGlobalTitle: String(raw.seo_global_title || ''),
     seoGlobalDescription: String(raw.seo_global_description || ''),
     cookiesPolicyVersion: String(raw.cookies_policy_version || '2026.1'),
     socialLinks: {
-      x: String(sl.x || 'https://x.com'),
-      facebook: String(sl.facebook || 'https://facebook.com'),
-      linkedin: String(sl.linkedin || 'https://linkedin.com'),
-      instagram: String(sl.instagram || 'https://instagram.com'),
-      youtube: String(sl.youtube || 'https://youtube.com'),
+      x: String(sl.x || ''),
+      facebook: String(sl.facebook || ''),
+      linkedin: String(sl.linkedin || ''),
+      instagram: String(sl.instagram || ''),
+      youtube: String(sl.youtube || ''),
     },
+    showUtilityTicker: Boolean(raw.show_utility_ticker),
     weatherDisplay: String(raw.weather_display || ''),
     exchangeDisplay: String(raw.exchange_display || ''),
   };
@@ -625,7 +642,7 @@ export function mapFavoriteItem(raw: Record<string, any>): FavoriteItem {
     articleId: String(raw.article_id || raw.article?.id || ''),
     articleSlug: String(raw.article_slug || raw.article?.slug || ''),
     articleTitle: String(raw.article_title || raw.article?.title || ''),
-    articleCategory: (raw.article_category || raw.article?.category || 'politique') as CategorySlug,
+    articleCategory: String(raw.article_category || raw.article?.category || '') as CategorySlug,
     article: mapArticle(raw.article || {}),
     createdAt: String(raw.created_at || ''),
   };
@@ -744,7 +761,7 @@ export function mapAnalyticsDashboard(raw: Record<string, any>): AnalyticsDashbo
     byCategory: Array.isArray(raw.by_category)
       ? raw.by_category.map((row: Record<string, any>) => ({
           categoryName: String(row.category__name || row.category_id || ''),
-          categoryId: (row.category_id || 'politique') as CategorySlug,
+          categoryId: String(row.category_id || '') as CategorySlug,
           articles: Number(row.articles ?? 0),
           views: Number(row.views ?? 0),
         }))
@@ -754,7 +771,7 @@ export function mapAnalyticsDashboard(raw: Record<string, any>): AnalyticsDashbo
           id: String(row.id),
           slug: String(row.slug || ''),
           title: String(row.title || ''),
-          categoryId: (row.category_id || 'politique') as CategorySlug,
+          categoryId: String(row.category_id || '') as CategorySlug,
           views: Number(row.views ?? 0),
           avgReadCompletion: Number(row.avg_read_completion ?? 0),
         }))

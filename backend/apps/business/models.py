@@ -112,22 +112,31 @@ class SiteSettings(models.Model):
     id = models.PositiveSmallIntegerField(primary_key=True, default=1)
     magazine_name = models.CharField(max_length=120, default="Le Méridien")
     slogan = models.CharField(max_length=240, default="L’information vérifiée, le recul en plus.")
+    edition_label = models.CharField(max_length=120, default="Édition numérique internationale")
     region_coverage = models.CharField(
-        max_length=240, default="France, Europe, Afrique francophone, Caraïbes & Monde"
+        max_length=240, blank=True, default="Couverture internationale et régionale"
     )
+    logo_url = models.CharField(max_length=500, blank=True, default="")
+    favicon_url = models.CharField(max_length=500, blank=True, default="")
     primary_color = models.CharField(max_length=16, default="#102A43")
     accent_color = models.CharField(max_length=16, default="#B91C1C")
-    default_language = models.CharField(max_length=16, default="fr-FR")
+    default_language = models.CharField(max_length=16, default="fr")
+    supported_languages = models.JSONField(default=list)
+    contact_email = models.EmailField(blank=True, default="")
+    legal_publisher = models.CharField(max_length=200, blank=True, default="")
+    legal_address = models.CharField(max_length=280, blank=True, default="")
+    demo_disclaimer = models.CharField(max_length=280, blank=True, default="")
     seo_global_title = models.CharField(
-        max_length=200, default="Le Méridien — Magazine d’actualités indépendant"
+        max_length=200, default="Magazine d’actualités indépendant"
     )
     seo_global_description = models.TextField(
-        default="Enquêtes, analyses politiques, économie, culture, sciences et planète en français."
+        default="Enquêtes, analyses politiques, économie, culture, sciences et planète."
     )
     cookies_policy_version = models.CharField(max_length=24, default="2026.11")
     social_links = models.JSONField(default=dict)
-    weather_display = models.CharField(max_length=80, default="Paris 14 °C · Couvert")
-    exchange_display = models.CharField(max_length=80, default="1 EUR = 1,08 USD")
+    show_utility_ticker = models.BooleanField(default=False)
+    weather_display = models.CharField(max_length=80, blank=True, default="")
+    exchange_display = models.CharField(max_length=80, blank=True, default="")
 
 
 class DailyAnalyticsSnapshot(models.Model):

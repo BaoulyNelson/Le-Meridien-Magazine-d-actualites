@@ -314,22 +314,122 @@ class ActivityLogSerializer(serializers.ModelSerializer):
 
 
 class SiteSettingsSerializer(serializers.ModelSerializer):
+    _HEX_COLOR_RE = None
+
     class Meta:
         model = SiteSettings
         fields = [
             "magazine_name",
             "slogan",
+            "edition_label",
             "region_coverage",
+            "logo_url",
+            "favicon_url",
             "primary_color",
             "accent_color",
             "default_language",
+            "supported_languages",
+            "contact_email",
+            "legal_publisher",
+            "legal_address",
+            "demo_disclaimer",
             "seo_global_title",
             "seo_global_description",
             "cookies_policy_version",
             "social_links",
+            "show_utility_ticker",
             "weather_display",
             "exchange_display",
         ]
+
+    def validate_magazine_name(self, value: str) -> str:
+        clean = sanitize_plain_text(value)
+        if len(clean) < 2:
+            raise serializers.ValidationError("Le nom de la publication doit contenir au moins 2 caractères.")
+        return clean
+
+    def validate_slogan(self, value: str) -> str:
+        return sanitize_plain_text(value)
+
+    def validate_edition_label(self, value: str) -> str:
+        return sanitize_plain_text(value)
+
+    def validate_region_coverage(self, value: str) -> str:
+        return sanitize_plain_text(value)
+
+    def validate_logo_url(self, value: str) -> str:
+        return validate_safe_url(value)
+
+    def validate_favicon_url(self, value: str) -> str:
+        return validate_safe_url(value)
+
+    def validate_primary_color(self, value: str) -> str:
+        import re
+
+        clean = sanitize_plain_text(value)
+        if not re.match(r"^#[0-9A-Fa-f]{3,8}$", clean):
+            raise serializers.ValidationError("Couleur hexadécimale invalide (ex. #102A43).")
+        return clean
+
+    def validate_accent_color(self, value: str) -> str:
+        import re
+
+        clean = sanitize_plain_text(value)
+        if not re.match(r"^#[0-9A-Fa-f]{3,8}$", clean):
+            raise serializers.ValidationError("Couleur hexadécimale invalide (ex. #B91C1C).")
+        return clean
+
+    def validate_default_language(self, value: str) -> str:
+        clean = sanitize_plain_text(value).split("-")[0].lower()
+        if clean not in {"fr", "en", "es"}:
+            raise serializers.ValidationError("Langue par défaut non prise en charge (fr, en ou es).")
+        return clean
+
+    def validate_supported_languages(self, value):
+        if not isinstance(value, list):
+            raise serializers.ValidationError("Les langues supportées doivent être une liste.")
+        allowed = {"fr", "en", "es"}
+        cleaned = []
+        for item in value:
+            code = sanitize_plain_text(str(item)).split("-")[0].lower()
+            if code in allowed and code not in cleaned:
+                cleaned.append(code)
+        return cleaned or ["fr", "en", "es"]
+
+    def validate_legal_publisher(self, value: str) -> str:
+        return sanitize_plain_text(value)
+
+    def validate_legal_address(self, value: str) -> str:
+        return sanitize_plain_text(value)
+
+    def validate_demo_disclaimer(self, value: str) -> str:
+        return sanitize_plain_text(value)
+
+    def validate_seo_global_title(self, value: str) -> str:
+        return sanitize_plain_text(value)
+
+    def validate_seo_global_description(self, value: str) -> str:
+        return sanitize_plain_text(value)
+
+    def validate_cookies_policy_version(self, value: str) -> str:
+        return sanitize_plain_text(value)
+
+    def validate_weather_display(self, value: str) -> str:
+        return sanitize_plain_text(value)
+
+    def validate_exchange_display(self, value: str) -> str:
+        return sanitize_plain_text(value)
+
+    def validate_social_links(self, value):
+        if not isinstance(value, dict):
+            raise serializers.ValidationError("Les liens sociaux doivent être un objet clé/valeur.")
+        cleaned = {}
+        for key, raw_url in value.items():
+            clean_key = sanitize_plain_text(str(key))[:32]
+            if not clean_key:
+                continue
+            cleaned[clean_key] = validate_safe_url(str(raw_url or ""))
+        return cleaned
 
 
 class DailyAnalyticsSnapshotSerializer(serializers.ModelSerializer):

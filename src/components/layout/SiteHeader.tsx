@@ -1,8 +1,9 @@
-/* En-tête éditorial complet : bandeau utilitaire, barre principale 3 zones, méga-menu, ticker Dernière minute et palette de recherche */
+/* En-tête éditorial complet : bandeau utilitaire neutre avec sélecteur de langue, barre principale 3 zones, méga-menu, ticker Dernière minute et palette de recherche */
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ChevronDown,
+  Globe,
   Moon,
   PenSquare,
   Search,
@@ -11,7 +12,12 @@ import {
   X,
 } from 'lucide-react';
 import { useEditorial } from '../../context/EditorialContext';
-import { FR_TEXTS } from '../../i18n/fr';
+import {
+  LANGUAGE_OPTIONS,
+  translateCategoryName,
+  translateSubtopicName,
+} from '../../i18n/translations';
+import { SupportedLanguage } from '../../types/editorial';
 import { formatRelativeTime, formatTodayHeader } from '../../utils/formatters';
 import { PWAInstallButton } from '../common/PWAWidgets';
 
@@ -29,6 +35,9 @@ export const SiteHeader: React.FC<{
   const {
     theme,
     toggleTheme,
+    language,
+    setLanguage,
+    texts,
     categories,
     publishedArticles,
     settings,
@@ -48,7 +57,14 @@ export const SiteHeader: React.FC<{
   const isMobileMenuOpen = externalMobileMenuOpen ?? internalMobileOpen;
   const setMobileMenuOpen = setExternalMobileMenuOpen ?? setInternalMobileOpen;
 
-  // Bloque le défilement de la page arrière lorsque le menu mobile ou la recherche est ouverte
+  const availableLanguages = useMemo(() => {
+    const allowed = settings.supportedLanguages?.length
+      ? settings.supportedLanguages
+      : (['fr', 'en', 'es'] as SupportedLanguage[]);
+    const filtered = LANGUAGE_OPTIONS.filter((opt) => allowed.includes(opt.code));
+    return filtered.length > 0 ? filtered : LANGUAGE_OPTIONS;
+  }, [settings.supportedLanguages]);
+
   useEffect(() => {
     if (!isMobileMenuOpen && !isSearchOpen) return;
     const prevOverflow = document.body.style.overflow;
@@ -92,73 +108,119 @@ export const SiteHeader: React.FC<{
     navigate(`/recherche?q=${encodeURIComponent(query.trim())}`);
   };
 
+  const tickerItems = useMemo(() => {
+    const items: string[] = [];
+    if (settings.showUtilityTicker) {
+      if (settings.weatherDisplay.trim()) items.push(settings.weatherDisplay.trim());
+      if (settings.exchangeDisplay.trim()) items.push(settings.exchangeDisplay.trim());
+    } else if (settings.editionLabel.trim()) {
+      const ed = settings.editionLabel.trim();
+      items.push(ed === 'Édition numérique internationale' ? texts.brand.edition : ed);
+    }
+    return items;
+  }, [
+    settings.editionLabel,
+    settings.exchangeDisplay,
+    settings.showUtilityTicker,
+    settings.weatherDisplay,
+    texts.brand.edition,
+  ]);
+
   return (
     <>
       <header className="sticky top-0 z-40 bg-[#FAF8F4]/95 dark:bg-[#0D1014]/95 backdrop-blur border-b border-[#E2DDD3] dark:border-[#262C36]">
         {/* Bandeau utilitaire discret (ordinateur) */}
         <div className="hidden md:block border-b border-[#E2DDD3]/80 dark:border-[#262C36]/80 text-xs text-[#57534E] dark:text-[#9CA3AF]">
           <div className="max-w-[1280px] mx-auto px-6 h-8 flex items-center justify-between gap-6">
-            <div className="flex items-center gap-4 capitalize whitespace-nowrap truncate">
-              <span>{formatTodayHeader()}</span>
-              <span aria-hidden="true">·</span>
-              <span>{settings.weatherDisplay}</span>
-              <span aria-hidden="true">·</span>
-              <span className="tabular-nums">{settings.exchangeDisplay}</span>
+            <div className="flex items-center gap-3 whitespace-nowrap truncate">
+              <span className="capitalize">{formatTodayHeader(language)}</span>
+              {tickerItems.map((item) => (
+                <React.Fragment key={item}>
+                  <span aria-hidden="true">·</span>
+                  <span className="tabular-nums">{item}</span>
+                </React.Fragment>
+              ))}
             </div>
-            <div className="flex items-center gap-5 shrink-0">
+            <div className="flex items-center gap-4 shrink-0">
               <Link
                 to="/newsletter"
                 className="hover:text-[#141413] dark:hover:text-white transition-colors whitespace-nowrap"
               >
-                {FR_TEXTS.utility.newsletter}
+                {texts.utility.newsletter}
               </Link>
               <Link
                 to="/abonnement"
                 className="hover:text-[#141413] dark:hover:text-white transition-colors whitespace-nowrap"
               >
-                {FR_TEXTS.utility.subscribe}
+                {texts.utility.subscribe}
               </Link>
               <Link
                 to="/compte"
                 className="inline-flex items-center gap-1.5 hover:text-[#141413] dark:hover:text-white transition-colors whitespace-nowrap"
               >
                 <User className="w-3.5 h-3.5" />
-                <span>{reader.isLoggedIn ? reader.name : FR_TEXTS.utility.login}</span>
+                <span>{reader.isLoggedIn ? reader.name : texts.utility.login}</span>
               </Link>
               <Link
                 to="/redaction"
                 className="inline-flex items-center gap-1.5 text-[#102A43] dark:text-sky-300 font-medium hover:underline whitespace-nowrap"
               >
                 <PenSquare className="w-3.5 h-3.5" />
-                <span>{FR_TEXTS.utility.newsroom}</span>
+                <span>{texts.utility.newsroom}</span>
               </Link>
+              <div className="inline-flex items-center gap-1 pl-1 border-l border-[#E2DDD3] dark:border-[#262C36]">
+                <Globe className="w-3.5 h-3.5 shrink-0" />
+                <select
+                  aria-label={texts.utility.languageLabel}
+                  value={language}
+                  onChange={(e) => setLanguage(e.target.value as SupportedLanguage)}
+                  className="bg-transparent text-xs font-medium text-[#141413] dark:text-[#E5E7EB] focus:outline-none cursor-pointer"
+                >
+                  {availableLanguages.map((opt) => (
+                    <option
+                      key={opt.code}
+                      value={opt.code}
+                      className="bg-white dark:bg-[#151921] text-[#141413] dark:text-[#E5E7EB]"
+                    >
+                      {opt.short} · {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
               <button
                 type="button"
                 onClick={toggleTheme}
-                aria-label={theme === 'clair' ? FR_TEXTS.utility.darkMode : FR_TEXTS.utility.lightMode}
+                aria-label={theme === 'clair' ? texts.utility.darkMode : texts.utility.lightMode}
                 className="inline-flex items-center gap-1 hover:text-[#141413] dark:hover:text-white transition-colors whitespace-nowrap"
               >
                 {theme === 'clair' ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}
-                <span>{theme === 'clair' ? FR_TEXTS.utility.darkMode : FR_TEXTS.utility.lightMode}</span>
+                <span>{theme === 'clair' ? texts.utility.darkMode : texts.utility.lightMode}</span>
               </button>
             </div>
           </div>
         </div>
 
-        {/* Barre principale 3 zones (Contrat Top Bar) */}
+        {/* Barre principale 3 zones */}
         <div className="max-w-[1280px] mx-auto px-4 md:px-6 h-13 md:h-16 flex items-center justify-between gap-8">
-          {/* Zone 1 : Marque seule sur une ligne */}
+          {/* Zone 1 : Marque seule sur une ligne (logo optionnel + titre configuré) */}
           <Link
             to="/"
             onClick={() => setMegaMenuOpen(false)}
-            className="font-editorial text-2xl md:text-3xl font-bold tracking-tight text-[#141413] dark:text-[#FAF8F4] whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-2.5 font-editorial text-2xl md:text-3xl font-bold tracking-tight text-[#141413] dark:text-[#FAF8F4] whitespace-nowrap shrink-0"
           >
-            {settings.magazineName}
+            {settings.logoUrl && (
+              <img
+                src={settings.logoUrl}
+                alt=""
+                className="h-7 md:h-8 w-auto object-contain shrink-0"
+              />
+            )}
+            <span>{settings.magazineName}</span>
           </Link>
 
           {/* Zone 2 : Liens de navigation concis sur une ligne */}
           <nav
-            aria-label="Navigation principale"
+            aria-label={texts.utility.mainNav}
             className="hidden lg:flex items-center gap-6 text-sm font-medium text-[#57534E] dark:text-[#D1D5DB]"
           >
             <div
@@ -172,7 +234,7 @@ export const SiteHeader: React.FC<{
                 aria-expanded={megaMenuOpen}
                 className="inline-flex items-center gap-1 py-2 hover:text-[#141413] dark:hover:text-white transition-colors whitespace-nowrap shrink-0"
               >
-                <span>{FR_TEXTS.nav.sections}</span>
+                <span>{texts.nav.sections}</span>
                 <ChevronDown className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -180,35 +242,35 @@ export const SiteHeader: React.FC<{
               to="/en-direct"
               className="py-2 hover:text-[#B91C1C] dark:hover:text-red-400 transition-colors whitespace-nowrap shrink-0"
             >
-              {FR_TEXTS.nav.live}
+              {texts.nav.live}
             </Link>
             <Link
               to="/dossiers"
               className="py-2 hover:text-[#141413] dark:hover:text-white transition-colors whitespace-nowrap shrink-0"
             >
-              {FR_TEXTS.nav.dossiers}
+              {texts.nav.dossiers}
             </Link>
             <Link
               to="/fact-check"
               className="py-2 hover:text-[#141413] dark:hover:text-white transition-colors whitespace-nowrap shrink-0"
             >
-              {FR_TEXTS.nav.factCheck}
+              {texts.nav.factCheck}
             </Link>
             <Link
               to="/videos"
               className="py-2 hover:text-[#141413] dark:hover:text-white transition-colors whitespace-nowrap shrink-0"
             >
-              {FR_TEXTS.nav.media}
+              {texts.nav.media}
             </Link>
           </nav>
 
-          {/* Zone 3 : Action principale + recherche (sans burger sur mobile, piloté par la barre du bas) */}
+          {/* Zone 3 : Action principale + recherche */}
           <div className="flex items-center gap-3 shrink-0">
             <PWAInstallButton compact />
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
-              aria-label={FR_TEXTS.nav.search}
+              aria-label={texts.nav.search}
               className="p-2 text-[#141413] dark:text-[#F4F1EA] hover:bg-[#EFECE5] dark:hover:bg-[#1B2028] transition-colors"
             >
               <Search className="w-4 h-4" />
@@ -217,7 +279,7 @@ export const SiteHeader: React.FC<{
               to="/abonnement"
               className="hidden sm:inline-flex items-center px-4 py-2 text-xs font-semibold bg-[#102A43] text-white hover:bg-[#163A5F] dark:bg-[#FAF8F4] dark:text-[#141413] dark:hover:bg-[#E2DDD3] transition-colors whitespace-nowrap shrink-0"
             >
-              {FR_TEXTS.utility.subscribe}
+              {texts.utility.subscribe}
             </Link>
           </div>
         </div>
@@ -237,7 +299,7 @@ export const SiteHeader: React.FC<{
                     onClick={() => setMegaMenuOpen(false)}
                     className="block font-editorial text-lg font-semibold text-[#141413] dark:text-[#F4F1EA] hover:text-[#B91C1C] dark:hover:text-red-400"
                   >
-                    {cat.name}
+                    {translateCategoryName(cat.slug, cat.name, language)}
                   </Link>
                   <p className="text-xs text-[#57534E] dark:text-[#9CA3AF] line-clamp-2">
                     {cat.description}
@@ -251,7 +313,7 @@ export const SiteHeader: React.FC<{
                           onClick={() => setMegaMenuOpen(false)}
                           className="hover:text-[#141413] dark:hover:text-white hover:underline"
                         >
-                          {sub}
+                          {translateSubtopicName(sub, language)}
                         </Link>
                       </React.Fragment>
                     ))}
@@ -263,14 +325,14 @@ export const SiteHeader: React.FC<{
         )}
       </header>
 
-      {/* Ticker « Dernière minute » sous l'en-tête (non sticky pour garder l'encombrement minimal) */}
+      {/* Ticker « Dernière minute » sous l'en-tête */}
       <div className="border-b border-[#E2DDD3] dark:border-[#262C36] bg-[#EFECE5]/60 dark:bg-[#151921] text-xs overflow-hidden">
         <div className="max-w-[1280px] mx-auto px-4 md:px-6 h-9 flex items-center gap-4">
           <Link
             to="/en-direct"
             className="shrink-0 font-semibold tracking-wider uppercase text-[#B91C1C] dark:text-red-400 whitespace-nowrap"
           >
-            {FR_TEXTS.ticker.liveBadge} · {FR_TEXTS.ticker.label}
+            {texts.ticker.liveBadge} · {texts.ticker.label}
           </Link>
           <div className="flex-1 overflow-hidden relative">
             <div className="animate-ticker gap-10">
@@ -281,7 +343,7 @@ export const SiteHeader: React.FC<{
                   className="inline-flex items-center gap-2 text-[#141413] dark:text-[#E5E7EB] hover:underline whitespace-nowrap"
                 >
                   <span className="text-[#57534E] dark:text-[#9CA3AF] tabular-nums">
-                    {formatRelativeTime(art.publishedAt)}
+                    {formatRelativeTime(art.publishedAt, language)}
                   </span>
                   <span aria-hidden="true">—</span>
                   <span className="font-medium">{art.title}</span>
@@ -297,45 +359,48 @@ export const SiteHeader: React.FC<{
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Recherche éditoriale"
+          aria-label={texts.search.title}
           className="fixed inset-0 z-50 bg-[#FAF8F4]/98 dark:bg-[#0D1014]/98 backdrop-blur-sm overflow-y-auto"
         >
           <div className="max-w-3xl mx-auto px-4 py-10 md:py-16">
             <div className="flex items-center justify-between mb-6">
               <span className="text-xs uppercase tracking-widest text-[#57534E] dark:text-[#9CA3AF]">
-                {FR_TEXTS.search.title}
+                {texts.search.title}
               </span>
               <button
                 type="button"
                 onClick={() => setSearchOpen(false)}
-                aria-label={FR_TEXTS.utility.close}
+                aria-label={texts.utility.close}
                 className="p-2 text-[#57534E] hover:text-[#141413] dark:hover:text-white"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleSearchSubmit} className="relative border-b-2 border-[#141413] dark:border-[#FAF8F4] pb-3">
+            <form
+              onSubmit={handleSearchSubmit}
+              className="relative border-b-2 border-[#141413] dark:border-[#FAF8F4] pb-3"
+            >
               <Search className="w-5 h-5 text-[#57534E] absolute left-0 top-1/2 -translate-y-1/2" />
               <input
                 type="search"
                 autoFocus
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder={FR_TEXTS.search.placeholder}
+                placeholder={texts.search.placeholder}
                 className="w-full pl-8 pr-24 py-2 bg-transparent text-xl md:text-2xl font-editorial focus:outline-none text-[#141413] dark:text-[#FAF8F4]"
               />
               <button
                 type="submit"
                 className="absolute right-0 top-1/2 -translate-y-1/2 px-4 py-1.5 text-xs font-semibold bg-[#102A43] text-white dark:bg-[#FAF8F4] dark:text-[#141413]"
               >
-                {FR_TEXTS.nav.search}
+                {texts.nav.search}
               </button>
             </form>
 
             <div className="mt-6">
               <p className="text-xs uppercase tracking-widest text-[#57534E] dark:text-[#9CA3AF] mb-3">
-                {FR_TEXTS.search.suggestions}
+                {texts.search.suggestions}
               </p>
               <div className="flex flex-wrap gap-3 text-sm">
                 {recentSearches.map((term) => (
@@ -363,9 +428,15 @@ export const SiteHeader: React.FC<{
                   className="block group py-2 border-b border-[#E2DDD3]/60 dark:border-[#262C36]/60"
                 >
                   <div className="text-xs text-[#57534E] dark:text-[#9CA3AF] flex items-center gap-2">
-                    <span className="uppercase tracking-wider font-medium">{art.category}</span>
+                    <span className="uppercase tracking-wider font-medium">
+                      {translateCategoryName(
+                        art.category,
+                        categories.find((c) => c.slug === art.category)?.name || art.category,
+                        language
+                      )}
+                    </span>
                     <span aria-hidden="true">·</span>
-                    <span>{formatRelativeTime(art.publishedAt)}</span>
+                    <span>{formatRelativeTime(art.publishedAt, language)}</span>
                   </div>
                   <h3 className="font-editorial text-lg font-semibold mt-1 group-hover:text-[#B91C1C] dark:group-hover:text-red-400">
                     {art.title}
@@ -382,7 +453,7 @@ export const SiteHeader: React.FC<{
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Menu mobile"
+          aria-label={texts.nav.menu}
           className="fixed inset-0 z-50 bg-[#FAF8F4] dark:bg-[#0D1014] overflow-y-auto overscroll-contain p-6 pb-20"
         >
           <div className="flex items-center justify-between border-b border-[#E2DDD3] dark:border-[#262C36] pb-4">
@@ -390,7 +461,7 @@ export const SiteHeader: React.FC<{
             <button
               type="button"
               onClick={() => setMobileMenuOpen(false)}
-              aria-label={FR_TEXTS.utility.close}
+              aria-label={texts.utility.close}
               className="p-2"
             >
               <X className="w-6 h-6" />
@@ -400,7 +471,7 @@ export const SiteHeader: React.FC<{
           <div className="py-6 space-y-6">
             <div>
               <p className="text-xs uppercase tracking-widest text-[#57534E] dark:text-[#9CA3AF] mb-3">
-                {FR_TEXTS.nav.sections}
+                {texts.nav.sections}
               </p>
               <div className="grid grid-cols-2 gap-3">
                 {categories.map((cat) => (
@@ -410,7 +481,7 @@ export const SiteHeader: React.FC<{
                     onClick={() => setMobileMenuOpen(false)}
                     className="py-2 font-editorial text-lg border-b border-[#E2DDD3]/70 dark:border-[#262C36]/70"
                   >
-                    {cat.name}
+                    {translateCategoryName(cat.slug, cat.name, language)}
                   </Link>
                 ))}
               </div>
@@ -418,35 +489,59 @@ export const SiteHeader: React.FC<{
 
             <div className="space-y-3 text-base font-medium">
               <Link to="/en-direct" onClick={() => setMobileMenuOpen(false)} className="block py-1 text-[#B91C1C]">
-                {FR_TEXTS.nav.live}
+                {texts.nav.live}
               </Link>
               <Link to="/dossiers" onClick={() => setMobileMenuOpen(false)} className="block py-1">
-                {FR_TEXTS.nav.dossiers}
+                {texts.nav.dossiers}
               </Link>
               <Link to="/fact-check" onClick={() => setMobileMenuOpen(false)} className="block py-1">
-                {FR_TEXTS.nav.factCheck}
+                {texts.nav.factCheck}
               </Link>
               <Link to="/videos" onClick={() => setMobileMenuOpen(false)} className="block py-1">
-                {FR_TEXTS.home.videosTitle}
+                {texts.home.videosTitle}
               </Link>
               <Link to="/podcasts" onClick={() => setMobileMenuOpen(false)} className="block py-1">
-                {FR_TEXTS.home.podcastsTitle}
+                {texts.home.podcastsTitle}
               </Link>
               <Link to="/galeries" onClick={() => setMobileMenuOpen(false)} className="block py-1">
-                {FR_TEXTS.home.galleriesTitle}
+                {texts.home.galleriesTitle}
               </Link>
               <Link to="/agenda" onClick={() => setMobileMenuOpen(false)} className="block py-1">
-                {FR_TEXTS.home.agendaTitle}
+                {texts.home.agendaTitle}
               </Link>
               <Link to="/newsletter" onClick={() => setMobileMenuOpen(false)} className="block py-1">
-                {FR_TEXTS.utility.newsletter}
+                {texts.utility.newsletter}
               </Link>
               <Link to="/compte" onClick={() => setMobileMenuOpen(false)} className="block py-1">
-                {FR_TEXTS.utility.myAccount}
+                {texts.utility.myAccount}
               </Link>
               <Link to="/redaction" onClick={() => setMobileMenuOpen(false)} className="block py-1 text-[#102A43] dark:text-sky-300">
-                {FR_TEXTS.utility.newsroom}
+                {texts.utility.newsroom}
               </Link>
+            </div>
+
+            {/* Sélecteur de langue mobile */}
+            <div className="pt-4 border-t border-[#E2DDD3] dark:border-[#262C36] flex items-center justify-between gap-4">
+              <span className="inline-flex items-center gap-2 text-sm text-[#57534E] dark:text-[#9CA3AF]">
+                <Globe className="w-4 h-4" />
+                <span>{texts.utility.languageLabel}</span>
+              </span>
+              <div className="flex items-center gap-1.5">
+                {availableLanguages.map((opt) => (
+                  <button
+                    key={opt.code}
+                    type="button"
+                    onClick={() => setLanguage(opt.code)}
+                    className={`px-2.5 py-1 text-xs font-semibold border ${
+                      language === opt.code
+                        ? 'bg-[#102A43] text-white border-[#102A43] dark:bg-[#FAF8F4] dark:text-[#141413]'
+                        : 'border-[#D6CEBE] dark:border-[#2C333F]'
+                    }`}
+                  >
+                    {opt.short}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="pt-4 border-t border-[#E2DDD3] dark:border-[#262C36] flex items-center justify-between">
@@ -456,14 +551,14 @@ export const SiteHeader: React.FC<{
                 className="inline-flex items-center gap-2 text-sm font-medium"
               >
                 {theme === 'clair' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
-                <span>{theme === 'clair' ? FR_TEXTS.utility.darkMode : FR_TEXTS.utility.lightMode}</span>
+                <span>{theme === 'clair' ? texts.utility.darkMode : texts.utility.lightMode}</span>
               </button>
               <Link
                 to="/abonnement"
                 onClick={() => setMobileMenuOpen(false)}
                 className="px-4 py-2 text-xs font-semibold bg-[#102A43] text-white"
               >
-                {FR_TEXTS.utility.subscribe}
+                {texts.utility.subscribe}
               </Link>
             </div>
           </div>

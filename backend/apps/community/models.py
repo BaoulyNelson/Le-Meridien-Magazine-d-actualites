@@ -76,9 +76,6 @@ class Poll(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
-        indexes = [
-            models.Index(fields=["article", "status", "created_at"], name="comm_art_stat_created_idx"),
-        ]
 
 
 class PollOption(models.Model):
@@ -140,6 +137,9 @@ class Comment(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["article", "status", "created_at"], name="comm_art_stat_created_idx"),
+        ]
 
 
 class CommentVote(models.Model):

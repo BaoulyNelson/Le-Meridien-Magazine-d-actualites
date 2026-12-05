@@ -12,23 +12,39 @@ import {
   submitCareerApplicationApi,
   submitContactMessageApi,
 } from '../hooks/useEditorialApi';
-import { FR_TEXTS } from '../i18n/fr';
+import { translateCategoryName } from '../i18n/translations';
 import { JobOpeningItem } from '../types/editorial';
 
 export const AboutPage: React.FC = () => {
-  const { journalists } = useEditorial();
+  const { journalists, settings, texts } = useEditorial();
+  const displaySlogan =
+    !settings.slogan ||
+    settings.slogan === "L'information vérifiée, le recul en plus." ||
+    settings.slogan === 'L’information vérifiée, le recul en plus.'
+      ? texts.brand.slogan
+      : settings.slogan;
+  const displayCoverage =
+    !settings.regionCoverage || settings.regionCoverage === 'Couverture internationale et régionale'
+      ? texts.brand.regionCoverage
+      : settings.regionCoverage;
+
   return (
     <main className="max-w-[1100px] mx-auto px-4 md:px-6 pt-8 space-y-10">
-      <SeoHead title={`À propos et équipe — ${FR_TEXTS.brand.name}`} description="Découvrez la rédaction du Méridien." />
+      <SeoHead
+        title={`${texts.institutional.aboutPageTitle} — ${settings.magazineName}`}
+        description={`${texts.institutional.aboutTitlePrefix} ${settings.magazineName}.`}
+      />
       <header className="pb-6 border-b-2 border-[#141413] dark:border-[#FAF8F4]">
-        <h1 className="font-editorial text-4xl font-bold">À propos du Méridien</h1>
+        <h1 className="font-editorial text-4xl font-bold">
+          {texts.institutional.aboutTitlePrefix} {settings.magazineName}
+        </h1>
         <p className="font-prose text-lg text-[#57534E] dark:text-[#9CA3AF] mt-3 max-w-3xl leading-relaxed">
-          Fondé comme un quotidien numérique indépendant, Le Méridien couvre l’actualité politique, économique, scientifique et culturelle avec le souci constant de la vérification des sources et de la clarté pédagogique.
+          {displaySlogan} {displayCoverage ? `(${displayCoverage})` : ''} — {texts.institutional.aboutLead}
         </p>
       </header>
 
       <section>
-        <h2 className="font-editorial text-2xl font-bold mb-6">L’équipe rédactionnelle</h2>
+        <h2 className="font-editorial text-2xl font-bold mb-6">{texts.institutional.teamHeading}</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           {journalists.map((j) => (
             <Link
@@ -53,29 +69,28 @@ export const AboutPage: React.FC = () => {
   );
 };
 
-export const CharterPage: React.FC = () => (
-  <main className="max-w-[800px] mx-auto px-4 md:px-6 pt-8 space-y-6 font-prose leading-relaxed">
-    <SeoHead title={`Charte éditoriale et éthique — ${FR_TEXTS.brand.name}`} description="Nos engagements déontologiques." />
-    <h1 className="font-editorial text-4xl font-bold pb-4 border-b border-[#E2DDD3]">
-      Charte éditoriale et déontologie
-    </h1>
-    <p>
-      1. <strong>Séparation stricte de l’information et du commentaire</strong> : les tribunes et éditoriaux portent systématiquement la mention « Opinion » et la signature de leur auteur.
-    </p>
-    <p>
-      2. <strong>Vérification contradictoire</strong> : aucune enquête mettant en cause une organisation ou un acteur public n’est publiée sans sollicitation préalable des intéressés et recueil d’éléments documentaires.
-    </p>
-    <p>
-      3. <strong>Transparence des corrections</strong> : toute erreur factuelle signalée et vérifiée fait l’objet d’un rectificatif daté en tête ou en pied d’article.
-    </p>
-    <p>
-      4. <strong>Indépendance commerciale</strong> : la régie publicitaire n’intervient à aucun moment dans les conférences de rédaction.
-    </p>
-  </main>
-);
+export const CharterPage: React.FC = () => {
+  const { settings, texts } = useEditorial();
+  return (
+    <main className="max-w-[800px] mx-auto px-4 md:px-6 pt-8 space-y-6 font-prose leading-relaxed">
+      <SeoHead
+        title={`${texts.institutional.charterPageTitle} — ${settings.magazineName}`}
+        description={texts.institutional.charterDesc}
+      />
+      <h1 className="font-editorial text-4xl font-bold pb-4 border-b border-[#E2DDD3]">
+        {texts.institutional.charterHeading}
+      </h1>
+      {texts.institutional.charterPoints.map((pt) => (
+        <p key={pt.title}>
+          <strong>{pt.title}</strong> {pt.body}
+        </p>
+      ))}
+    </main>
+  );
+};
 
 export const ContactPage: React.FC = () => {
-  const { pushToast } = useEditorial();
+  const { pushToast, settings, texts } = useEditorial();
   const [senderName, setSenderName] = useState('');
   const [senderEmail, setSenderEmail] = useState('');
   const [subject, setSubject] = useState('');
@@ -87,11 +102,11 @@ export const ContactPage: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (subject.trim().length < 3 || message.trim().length < 10) {
-      pushToast('Veuillez saisir un objet (3 caractères min.) et un message (10 caractères min.).', 'warning');
+      pushToast(texts.institutional.contactValidationSubject, 'warning');
       return;
     }
     if (!anonymousTip && (senderName.trim().length < 2 || !senderEmail.includes('@'))) {
-      pushToast('Veuillez renseigner votre nom complet et un courriel valide pour un courrier non anonyme.', 'warning');
+      pushToast(texts.institutional.contactValidationNamed, 'warning');
       return;
     }
 
@@ -119,7 +134,7 @@ export const ContactPage: React.FC = () => {
       if (err instanceof ApiError) {
         pushToast(err.message, 'warning');
       } else {
-        pushToast('Impossible d’envoyer le message pour le moment.', 'warning');
+        pushToast(texts.institutional.contactError, 'warning');
       }
     } finally {
       setSubmitting(false);
@@ -128,11 +143,11 @@ export const ContactPage: React.FC = () => {
 
   return (
     <main className="max-w-[900px] mx-auto px-4 md:px-6 pt-8 space-y-8">
-      <SeoHead title={`Contact & Signaler une information — ${FR_TEXTS.brand.name}`} description="Contacter la rédaction ou transmettre un tuyau confidentiel." />
+      <SeoHead title={`${texts.institutional.contactPageTitle} — ${settings.magazineName}`} description={texts.institutional.contactSubtitle} />
       <header className="pb-4 border-b-2 border-[#141413] dark:border-[#FAF8F4]">
-        <h1 className="font-editorial text-4xl font-bold">Contacter la rédaction</h1>
+        <h1 className="font-editorial text-4xl font-bold">{texts.institutional.contactHeading}</h1>
         <p className="font-prose text-lg text-[#57534E] dark:text-[#9CA3AF] mt-2">
-          Courrier des lecteurs, demande de rectificatif ou transmission sécurisée d’une information d’intérêt public.
+          {texts.institutional.contactSubtitle}
         </p>
       </header>
 
@@ -143,7 +158,7 @@ export const ContactPage: React.FC = () => {
             checked={anonymousTip}
             onChange={(e) => setAnonymousTip(e.target.checked)}
           />
-          <span>Signaler une information confidentielle (envoi anonyme sans conservation d’IP ni métadonnée)</span>
+          <span>{texts.institutional.contactAnonToggle}</span>
         </label>
 
         <input
@@ -164,7 +179,7 @@ export const ContactPage: React.FC = () => {
               required
               value={senderName}
               onChange={(e) => setSenderName(e.target.value)}
-              placeholder="Votre nom complet"
+              placeholder={texts.institutional.contactNamePlaceholder}
               className="w-full px-3.5 py-2.5 text-sm border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
             />
             <input
@@ -172,7 +187,7 @@ export const ContactPage: React.FC = () => {
               required
               value={senderEmail}
               onChange={(e) => setSenderEmail(e.target.value)}
-              placeholder="Votre courriel de réponse"
+              placeholder={texts.institutional.contactEmailPlaceholder}
               className="w-full px-3.5 py-2.5 text-sm border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
             />
           </div>
@@ -183,7 +198,7 @@ export const ContactPage: React.FC = () => {
           required
           value={subject}
           onChange={(e) => setSubject(e.target.value)}
-          placeholder="Objet de votre message"
+          placeholder={texts.institutional.contactSubjectPlaceholder}
           className="w-full px-3.5 py-2.5 text-sm border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
         />
         <textarea
@@ -191,7 +206,7 @@ export const ContactPage: React.FC = () => {
           required
           value={message}
           onChange={(e) => setMessage(e.target.value)}
-          placeholder="Détaillez votre message ou les faits portés à notre connaissance..."
+          placeholder={texts.institutional.contactMessagePlaceholder}
           className="w-full px-3.5 py-2.5 text-sm border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
         />
         <button
@@ -199,7 +214,11 @@ export const ContactPage: React.FC = () => {
           disabled={submitting}
           className="px-6 py-2.5 text-xs font-semibold bg-[#102A43] text-white disabled:opacity-60"
         >
-          {submitting ? 'Transmission...' : anonymousTip ? 'Transmettre anonymement' : 'Envoyer à la rédaction'}
+          {submitting
+            ? texts.institutional.contactSending
+            : anonymousTip
+              ? texts.institutional.contactSendAnon
+              : texts.institutional.contactSendNamed}
         </button>
       </form>
     </main>
@@ -207,7 +226,7 @@ export const ContactPage: React.FC = () => {
 };
 
 export const CareersPage: React.FC = () => {
-  const { pushToast } = useEditorial();
+  const { pushToast, settings, texts } = useEditorial();
   const careersQuery = useQuery({
     queryKey: ['public', 'careers'],
     queryFn: fetchPublicCareersApi,
@@ -226,7 +245,7 @@ export const CareersPage: React.FC = () => {
     e.preventDefault();
     if (!selectedJob) return;
     if (applicantName.trim().length < 2 || !email.includes('@') || message.trim().length < 10) {
-      pushToast('Veuillez renseigner votre nom, un courriel valide et une présentation (10 caractères min.).', 'warning');
+      pushToast(texts.institutional.careersValidation, 'warning');
       return;
     }
     setSubmitting(true);
@@ -248,7 +267,7 @@ export const CareersPage: React.FC = () => {
       setWebsite('');
     } catch (err) {
       pushToast(
-        err instanceof ApiError ? err.message : 'Impossible d’enregistrer votre candidature.',
+        err instanceof ApiError ? err.message : texts.institutional.careersError,
         'warning'
       );
     } finally {
@@ -258,15 +277,15 @@ export const CareersPage: React.FC = () => {
 
   return (
     <main className="max-w-[900px] mx-auto px-4 md:px-6 pt-8 space-y-8">
-      <SeoHead title={`Carrières — ${FR_TEXTS.brand.name}`} description="Rejoindre les équipes du Méridien." />
+      <SeoHead title={`${texts.institutional.careersPageTitle} — ${settings.magazineName}`} description={`${texts.institutional.careersHeading} — ${settings.magazineName}.`} />
       <h1 className="font-editorial text-4xl font-bold pb-4 border-b border-[#E2DDD3]">
-        Carrières à la rédaction
+        {texts.institutional.careersHeading}
       </h1>
 
       {careersQuery.isLoading ? (
-        <p className="text-sm text-[#57534E]">Chargement des postes ouverts...</p>
+        <p className="text-sm text-[#57534E]">{texts.institutional.careersLoading}</p>
       ) : openings.length === 0 ? (
-        <p className="text-sm text-[#57534E]">Aucun poste ouvert pour le moment.</p>
+        <p className="text-sm text-[#57534E]">{texts.institutional.careersEmpty}</p>
       ) : (
         <div className="divide-y divide-[#E2DDD3] dark:divide-[#262C36]">
           {openings.map((job) => (
@@ -285,7 +304,7 @@ export const CareersPage: React.FC = () => {
                 onClick={() => setSelectedJob(job)}
                 className="px-4 py-2 text-xs font-semibold border border-[#102A43] dark:border-[#FAF8F4] hover:bg-[#102A43] hover:text-white transition-colors shrink-0"
               >
-                Postuler
+                {texts.institutional.careersApply}
               </button>
             </div>
           ))}
@@ -306,13 +325,13 @@ export const CareersPage: React.FC = () => {
                   {selectedJob.team} · {selectedJob.contractType}
                 </span>
                 <h2 id="career-modal-title" className="font-editorial text-2xl font-bold mt-1">
-                  Postuler : {selectedJob.title}
+                  {texts.institutional.careersModalPrefix} {selectedJob.title}
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedJob(null)}
-                aria-label="Fermer le formulaire de candidature"
+                aria-label={texts.institutional.careersCloseModal}
                 className="p-1 text-[#57534E] hover:text-[#141413] dark:hover:text-white"
               >
                 <X className="w-5 h-5" />
@@ -335,7 +354,7 @@ export const CareersPage: React.FC = () => {
                 required
                 value={applicantName}
                 onChange={(e) => setApplicantName(e.target.value)}
-                placeholder="Prénom et nom"
+                placeholder={texts.institutional.careersNamePlaceholder}
                 className="w-full px-3.5 py-2.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
               />
               <input
@@ -343,14 +362,14 @@ export const CareersPage: React.FC = () => {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="Courriel de contact"
+                placeholder={texts.institutional.careersEmailPlaceholder}
                 className="w-full px-3.5 py-2.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
               />
               <input
                 type="url"
                 value={portfolioUrl}
                 onChange={(e) => setPortfolioUrl(e.target.value)}
-                placeholder="Lien vers votre portfolio, LinkedIn ou articles (optionnel, https://...)"
+                placeholder={texts.institutional.careersPortfolioPlaceholder}
                 className="w-full px-3.5 py-2.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
               />
               <textarea
@@ -358,7 +377,7 @@ export const CareersPage: React.FC = () => {
                 required
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
-                placeholder="Présentez votre parcours et votre motivation..."
+                placeholder={texts.institutional.careersMessagePlaceholder}
                 className="w-full px-3.5 py-2.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
               />
               <div className="flex justify-end gap-2 pt-2">
@@ -367,14 +386,14 @@ export const CareersPage: React.FC = () => {
                   onClick={() => setSelectedJob(null)}
                   className="px-4 py-2 text-xs font-medium border border-[#D6CEBE] dark:border-[#2C333F]"
                 >
-                  Annuler
+                  {texts.institutional.careersCancel}
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
                   className="px-5 py-2 text-xs font-semibold bg-[#102A43] text-white disabled:opacity-60"
                 >
-                  {submitting ? 'Envoi...' : 'Envoyer ma candidature'}
+                  {submitting ? texts.institutional.careersSubmitting : texts.institutional.careersSubmit}
                 </button>
               </div>
             </form>
@@ -385,46 +404,71 @@ export const CareersPage: React.FC = () => {
   );
 };
 
-export const LegalPage: React.FC = () => (
-  <main className="max-w-[800px] mx-auto px-4 md:px-6 pt-8 space-y-5 font-prose leading-relaxed">
-    <SeoHead title={`Mentions légales — ${FR_TEXTS.brand.name}`} description="Mentions légales et conditions générales." />
-    <h1 className="font-editorial text-4xl font-bold pb-4 border-b border-[#E2DDD3]">Mentions légales</h1>
-    <p><strong>Éditeur de démonstration :</strong> Le Méridien Éditions SAS (entité fictive de démonstration).</p>
-    <p><strong>Directrice de la publication :</strong> Camille Desrosiers.</p>
-    <p id="conditions">
-      <strong>Conditions générales d’utilisation :</strong> Les contenus publiés sur cette application sont fournis à titre de démonstration éditoriale. Toute ressemblance avec des personnes ou organisations existantes est fortuite.
-    </p>
-  </main>
-);
+export const LegalPage: React.FC = () => {
+  const { settings, texts } = useEditorial();
+  const displayDisclaimer =
+    !settings.demoDisclaimer || settings.demoDisclaimer === 'Plateforme éditoriale configurable — données de démonstration.'
+      ? texts.institutional.legalDefaultTerms
+      : settings.demoDisclaimer;
 
-export const PrivacyPage: React.FC = () => (
-  <main className="max-w-[800px] mx-auto px-4 md:px-6 pt-8 space-y-5 font-prose leading-relaxed">
-    <SeoHead title={`Confidentialité — ${FR_TEXTS.brand.name}`} description="Politique de protection des données." />
-    <h1 className="font-editorial text-4xl font-bold pb-4 border-b border-[#E2DDD3]">Politique de confidentialité</h1>
-    <p>
-      Vos favoris, votre historique de lecture, vos préférences éditoriales et vos abonnements sont hébergés sur nos serveurs applicatifs sécurisés avec authentification par jetons httpOnly. Vous pouvez à tout moment exporter ou supprimer l’intégralité de vos données personnelles depuis votre espace compte (RGPD).
-    </p>
-    <p>
-      Les signalements confidentiels transmis via le formulaire de tuyau anonyme ne conservent aucune adresse IP, empreinte de navigateur ni identifiant d’utilisateur.
-    </p>
-  </main>
-);
+  return (
+    <main className="max-w-[800px] mx-auto px-4 md:px-6 pt-8 space-y-5 font-prose leading-relaxed">
+      <SeoHead title={`${texts.institutional.legalHeading} — ${settings.magazineName}`} description={texts.institutional.legalHeading} />
+      <h1 className="font-editorial text-4xl font-bold pb-4 border-b border-[#E2DDD3]">{texts.institutional.legalHeading}</h1>
+      <p>
+        <strong>{texts.institutional.legalPublication}</strong> {settings.magazineName}
+      </p>
+      {settings.legalPublisher && (
+        <p>
+          <strong>{texts.institutional.legalPublisher}</strong> {settings.legalPublisher}
+        </p>
+      )}
+      {settings.legalAddress && (
+        <p>
+          <strong>{texts.institutional.legalAddress}</strong> {settings.legalAddress}
+        </p>
+      )}
+      {settings.contactEmail && (
+        <p>
+          <strong>{texts.institutional.legalContact}</strong> {settings.contactEmail}
+        </p>
+      )}
+      <p id="conditions">
+        <strong>{texts.institutional.legalTerms}</strong> {displayDisclaimer}
+      </p>
+    </main>
+  );
+};
+
+export const PrivacyPage: React.FC = () => {
+  const { settings, texts } = useEditorial();
+  return (
+    <main className="max-w-[800px] mx-auto px-4 md:px-6 pt-8 space-y-5 font-prose leading-relaxed">
+      <SeoHead title={`${texts.institutional.privacyHeading} — ${settings.magazineName}`} description={texts.institutional.privacyDesc} />
+      <h1 className="font-editorial text-4xl font-bold pb-4 border-b border-[#E2DDD3]">{texts.institutional.privacyHeading}</h1>
+      <p>{texts.institutional.privacyP1}</p>
+      <p>{texts.institutional.privacyP2}</p>
+    </main>
+  );
+};
 
 export const CookiesPage: React.FC = () => {
-  const { cookieConsent, setCookieConsent } = useEditorial();
+  const { cookieConsent, setCookieConsent, settings, texts } = useEditorial();
   return (
     <main className="max-w-[800px] mx-auto px-4 md:px-6 pt-8 space-y-6">
-      <SeoHead title={`Gestion des cookies — ${FR_TEXTS.brand.name}`} description="Paramétrez vos choix de confidentialité." />
-      <h1 className="font-editorial text-4xl font-bold pb-4 border-b border-[#E2DDD3]">Gestion des cookies</h1>
+      <SeoHead title={`${texts.institutional.cookiesPageTitle} — ${settings.magazineName}`} description={texts.institutional.cookiesDesc} />
+      <h1 className="font-editorial text-4xl font-bold pb-4 border-b border-[#E2DDD3]">{texts.cookies.title}</h1>
       <p className="font-prose text-base leading-relaxed">
-        Statut actuel : <strong>{cookieConsent === 'all' ? 'Tous acceptés' : cookieConsent === 'essential' ? 'Essentiels uniquement' : 'En attente de choix'}</strong>.
+        {texts.institutional.cookiesStatusLabel}{' '}
+        <strong>{cookieConsent === 'all' ? texts.cookies.acceptAll : cookieConsent === 'essential' ? texts.cookies.essentialOnly : '—'}</strong>{' '}
+        ({texts.institutional.cookiesVersionLabel} {settings.cookiesPolicyVersion}).
       </p>
       <div className="flex gap-3">
         <button type="button" onClick={() => setCookieConsent('all')} className="px-4 py-2 text-xs font-semibold bg-[#102A43] text-white">
-          {FR_TEXTS.cookies.acceptAll}
+          {texts.cookies.acceptAll}
         </button>
         <button type="button" onClick={() => setCookieConsent('essential')} className="px-4 py-2 text-xs font-semibold border border-[#D6CEBE]">
-          {FR_TEXTS.cookies.essentialOnly}
+          {texts.cookies.essentialOnly}
         </button>
       </div>
     </main>
@@ -432,29 +476,33 @@ export const CookiesPage: React.FC = () => {
 };
 
 export const SitemapPage: React.FC = () => {
-  const { categories, publishedArticles } = useEditorial();
+  const { categories, publishedArticles, settings, texts, language } = useEditorial();
   return (
     <main className="max-w-[1000px] mx-auto px-4 md:px-6 pt-8 space-y-8">
-      <SeoHead title={`Plan du site — ${FR_TEXTS.brand.name}`} description="Index complet des rubriques et articles." />
-      <h1 className="font-editorial text-4xl font-bold pb-4 border-b border-[#E2DDD3]">Plan du site</h1>
+      <SeoHead title={`${texts.institutional.sitemapTitle} — ${settings.magazineName}`} description={texts.institutional.sitemapDesc} />
+      <h1 className="font-editorial text-4xl font-bold pb-4 border-b border-[#E2DDD3]">{texts.institutional.sitemapTitle}</h1>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
         <div>
-          <h2 className="font-editorial text-xl font-bold mb-3">Rubriques & Formats</h2>
+          <h2 className="font-editorial text-xl font-bold mb-3">{texts.nav.sections}</h2>
           <ul className="space-y-2 text-sm">
             {categories.map((c) => (
-              <li key={c.slug}><Link to={`/rubrique/${c.slug}`} className="hover:underline">{c.name}</Link></li>
+              <li key={c.slug}>
+                <Link to={`/rubrique/${c.slug}`} className="hover:underline">
+                  {translateCategoryName(c.slug, c.name, language)}
+                </Link>
+              </li>
             ))}
-            <li><Link to="/en-direct" className="hover:underline">En direct</Link></li>
-            <li><Link to="/fact-check" className="hover:underline">Fact-check</Link></li>
-            <li><Link to="/dossiers" className="hover:underline">Dossiers spéciaux</Link></li>
-            <li><Link to="/videos" className="hover:underline">Vidéos</Link></li>
-            <li><Link to="/podcasts" className="hover:underline">Podcasts</Link></li>
-            <li><Link to="/galeries" className="hover:underline">Galeries photos</Link></li>
-            <li><Link to="/agenda" className="hover:underline">Agenda</Link></li>
+            <li><Link to="/en-direct" className="hover:underline">{texts.nav.live}</Link></li>
+            <li><Link to="/fact-check" className="hover:underline">{texts.nav.factCheck}</Link></li>
+            <li><Link to="/dossiers" className="hover:underline">{texts.nav.dossiers}</Link></li>
+            <li><Link to="/videos" className="hover:underline">{texts.home.videosTitle}</Link></li>
+            <li><Link to="/podcasts" className="hover:underline">{texts.home.podcastsTitle}</Link></li>
+            <li><Link to="/galeries" className="hover:underline">{texts.home.galleriesTitle}</Link></li>
+            <li><Link to="/agenda" className="hover:underline">{texts.home.agendaTitle}</Link></li>
           </ul>
         </div>
         <div>
-          <h2 className="font-editorial text-xl font-bold mb-3">Derniers articles publiés</h2>
+          <h2 className="font-editorial text-xl font-bold mb-3">{texts.home.latestTitle}</h2>
           <ul className="space-y-2 text-sm">
             {publishedArticles.slice(0, 15).map((a) => (
               <li key={a.id}><Link to={`/article/${a.slug}`} className="hover:underline">{a.title}</Link></li>
@@ -466,21 +514,24 @@ export const SitemapPage: React.FC = () => {
   );
 };
 
-export const NotFoundPage: React.FC = () => (
-  <main className="max-w-[700px] mx-auto px-4 py-20 text-center space-y-4">
-    <SeoHead title={`Page introuvable — ${FR_TEXTS.brand.name}`} description="Cette page n'existe pas ou a été déplacée." />
-    <span className="text-xs uppercase tracking-[0.25em] text-[#B91C1C] font-semibold">Erreur 404</span>
-    <h1 className="font-editorial text-4xl md:text-5xl font-bold">Page introuvable dans nos archives</h1>
-    <p className="font-prose text-lg text-[#57534E] dark:text-[#9CA3AF]">
-      L’adresse demandée ne correspond à aucun article ou rubrique disponible.
-    </p>
-    <div className="pt-4 flex justify-center gap-3">
-      <Link to="/" className="px-5 py-2.5 text-xs font-semibold bg-[#102A43] text-white">
-        Retour à la Une
-      </Link>
-      <Link to="/recherche" className="px-5 py-2.5 text-xs font-semibold border border-[#D6CEBE]">
-        Rechercher un sujet
-      </Link>
-    </div>
-  </main>
-);
+export const NotFoundPage: React.FC = () => {
+  const { settings, texts } = useEditorial();
+  return (
+    <main className="max-w-[700px] mx-auto px-4 py-20 text-center space-y-4">
+      <SeoHead title={`${texts.institutional.notFoundPageTitle} — ${settings.magazineName}`} description={texts.institutional.notFoundDesc} />
+      <span className="text-xs uppercase tracking-[0.25em] text-[#B91C1C] font-semibold">{texts.institutional.notFoundCode}</span>
+      <h1 className="font-editorial text-4xl md:text-5xl font-bold">{texts.institutional.notFoundTitle}</h1>
+      <p className="font-prose text-lg text-[#57534E] dark:text-[#9CA3AF]">
+        {texts.institutional.notFoundDesc}
+      </p>
+      <div className="pt-4 flex justify-center gap-3">
+        <Link to="/" className="px-5 py-2.5 text-xs font-semibold bg-[#102A43] text-white">
+          {texts.nav.home}
+        </Link>
+        <Link to="/recherche" className="px-5 py-2.5 text-xs font-semibold border border-[#D6CEBE]">
+          {texts.nav.search}
+        </Link>
+      </div>
+    </main>
+  );
+};

@@ -2,6 +2,7 @@
 import { ZxcvbnFactory } from '@zxcvbn-ts/core';
 import { adjacencyGraphs, dictionary as commonDictionary } from '@zxcvbn-ts/language-common';
 import { dictionary as frDictionary, translations as frTranslations } from '@zxcvbn-ts/language-fr';
+import { SupportedLanguage } from '../types/editorial';
 
 const COMMON_PASSWORDS_SET = new Set<string>([
   'motdepasse',
@@ -126,10 +127,84 @@ function extractPersonalTokens(email?: string, fullName?: string): string[] {
   return Array.from(new Set(rawTokens.filter((tok) => tok.length >= 3)));
 }
 
+const PWD_UI_STRINGS: Record<
+  SupportedLanguage,
+  {
+    checks: Record<PasswordCriterion['id'], string>;
+    levels: Record<StrengthLevel, string>;
+    personalWarn: string;
+    commonWarn: string;
+    completeWarn: string;
+  }
+> = {
+  fr: {
+    checks: {
+      minLength: 'Au moins 8 caractères',
+      uppercase: 'Une lettre majuscule',
+      lowercase: 'Une lettre minuscule',
+      digit: 'Un chiffre',
+      special: 'Un caractère spécial (ex. ! @ # ?)',
+      notPersonal: 'Différent de l’adresse courriel et du nom complet',
+      notCommon: 'Absent de la liste des mots de passe courants',
+    },
+    levels: {
+      tres_faible: 'Très faible',
+      faible: 'Faible',
+      moyen: 'Moyen',
+      fort: 'Fort',
+    },
+    personalWarn: 'Évitez d’inclure votre nom ou votre adresse courriel.',
+    commonWarn: 'Ce mot de passe figure parmi les combinaisons trop courantes.',
+    completeWarn: 'Complétez tous les critères ci-dessous pour valider votre mot de passe.',
+  },
+  en: {
+    checks: {
+      minLength: 'At least 8 characters',
+      uppercase: 'One uppercase letter',
+      lowercase: 'One lowercase letter',
+      digit: 'One digit',
+      special: 'One special character (e.g. ! @ # ?)',
+      notPersonal: 'Different from your email and full name',
+      notCommon: 'Not a commonly used password',
+    },
+    levels: {
+      tres_faible: 'Very weak',
+      faible: 'Weak',
+      moyen: 'Fair',
+      fort: 'Strong',
+    },
+    personalWarn: 'Avoid including your name or email address.',
+    commonWarn: 'This password is too common.',
+    completeWarn: 'Complete all criteria below to validate your password.',
+  },
+  es: {
+    checks: {
+      minLength: 'Al menos 8 caracteres',
+      uppercase: 'Una letra mayúscula',
+      lowercase: 'Una letra minúscula',
+      digit: 'Un número',
+      special: 'Un carácter especial (p. ej. ! @ # ?)',
+      notPersonal: 'Diferente de tu correo y nombre completo',
+      notCommon: 'Ausente de contraseñas frecuentes',
+    },
+    levels: {
+      tres_faible: 'Muy débil',
+      faible: 'Débil',
+      moyen: 'Media',
+      fort: 'Fuerte',
+    },
+    personalWarn: 'Evita incluir tu nombre o correo electrónico.',
+    commonWarn: 'Esta contraseña es demasiado común.',
+    completeWarn: 'Completa todos los requisitos siguientes para validar tu contraseña.',
+  },
+};
+
 export function evaluatePassword(
   password: string,
-  context?: { email?: string; fullName?: string }
+  context?: { email?: string; fullName?: string; language?: SupportedLanguage }
 ): PasswordEvaluation {
+  const lang: SupportedLanguage = context?.language || 'fr';
+  const copy = PWD_UI_STRINGS[lang] || PWD_UI_STRINGS.fr;
   const email = context?.email?.trim() || '';
   const fullName = context?.fullName?.trim() || '';
   const personalTokens = extractPersonalTokens(email, fullName);
@@ -163,19 +238,19 @@ export function evaluatePassword(
     !matchesFullCommonDict;
 
   const checks: PasswordCriterion[] = [
-    { id: 'minLength', label: 'Au moins 8 caractères', met: hasMinLength },
-    { id: 'uppercase', label: 'Une lettre majuscule', met: hasUppercase },
-    { id: 'lowercase', label: 'Une lettre minuscule', met: hasLowercase },
-    { id: 'digit', label: 'Un chiffre', met: hasDigit },
-    { id: 'special', label: 'Un caractère spécial (ex. ! @ # ?)', met: hasSpecial },
+    { id: 'minLength', label: copy.checks.minLength, met: hasMinLength },
+    { id: 'uppercase', label: copy.checks.uppercase, met: hasUppercase },
+    { id: 'lowercase', label: copy.checks.lowercase, met: hasLowercase },
+    { id: 'digit', label: copy.checks.digit, met: hasDigit },
+    { id: 'special', label: copy.checks.special, met: hasSpecial },
     {
       id: 'notPersonal',
-      label: 'Différent de l’adresse courriel et du nom complet',
+      label: copy.checks.notPersonal,
       met: notPersonal,
     },
     {
       id: 'notCommon',
-      label: 'Absent de la liste des mots de passe courants',
+      label: copy.checks.notCommon,
       met: notCommon,
     },
   ];
@@ -184,41 +259,37 @@ export function evaluatePassword(
   const isValid = allChecksMet;
 
   let level: StrengthLevel = 'tres_faible';
-  let label = 'Très faible';
   let barsFilled: 0 | 1 | 2 | 3 | 4 = 0;
 
   if (!password) {
     level = 'tres_faible';
-    label = 'Très faible';
     barsFilled = 0;
   } else if (!notCommon || !notPersonal || checks.filter((c) => c.met).length <= 3) {
     level = 'tres_faible';
-    label = 'Très faible';
     barsFilled = 1;
   } else if (!allChecksMet) {
     level = 'faible';
-    label = 'Faible';
     barsFilled = 2;
   } else if (zxcvbnResult.score < 3) {
     level = 'moyen';
-    label = 'Moyen';
     barsFilled = 3;
   } else {
     level = 'fort';
-    label = 'Fort';
     barsFilled = 4;
   }
+
+  const label = copy.levels[level];
 
   let feedbackText: string | null = null;
   if (password && !isValid) {
     if (!notPersonal) {
-      feedbackText = 'Évitez d’inclure votre nom ou votre adresse courriel.';
+      feedbackText = copy.personalWarn;
     } else if (!notCommon) {
-      feedbackText = 'Ce mot de passe figure parmi les combinaisons trop courantes.';
-    } else if (zxcvbnResult.feedback.warning) {
+      feedbackText = copy.commonWarn;
+    } else if (lang === 'fr' && zxcvbnResult.feedback.warning) {
       feedbackText = zxcvbnResult.feedback.warning;
     } else if (!allChecksMet) {
-      feedbackText = 'Complétez tous les critères ci-dessous pour valider votre mot de passe.';
+      feedbackText = copy.completeWarn;
     }
   }
 

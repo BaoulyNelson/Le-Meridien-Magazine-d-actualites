@@ -28,7 +28,6 @@ import { ApiError } from '../../api/client';
 import { EditorialImage } from '../../components/common/EditorialImage';
 import { useEditorial } from '../../context/EditorialContext';
 import { fetchCmsArticleById } from '../../hooks/useEditorialApi';
-import { FR_TEXTS } from '../../i18n/fr';
 import {
   Article,
   ArticleBadge,
@@ -217,6 +216,8 @@ export const CmsArticlesListModule: React.FC<{
     categories,
     journalists,
     permissions,
+    texts,
+    language,
     changeArticleStatus,
     deleteArticle,
   } = useEditorial();
@@ -296,9 +297,9 @@ export const CmsArticlesListModule: React.FC<{
           className="px-3 py-2 bg-white dark:bg-[#151921] border border-[#D6CEBE] dark:border-[#2C333F]"
         >
           <option value="tous">Tous les statuts</option>
-          {(Object.keys(FR_TEXTS.statuses) as ArticleStatus[]).map((st) => (
+          {(Object.keys(texts.statuses) as ArticleStatus[]).map((st) => (
             <option key={st} value={st}>
-              {FR_TEXTS.statuses[st]}
+              {texts.statuses[st]}
             </option>
           ))}
         </select>
@@ -395,8 +396,8 @@ export const CmsArticlesListModule: React.FC<{
                   </td>
                   <td className="p-3 uppercase tracking-wider text-[11px]">{art.category}</td>
                   <td className="p-3">{art.authorName || author?.name || 'Rédaction'}</td>
-                  <td className="p-3 font-semibold">{FR_TEXTS.statuses[art.status]}</td>
-                  <td className="p-3 text-right tabular-nums">{formatNumberFr(art.views)}</td>
+                  <td className="p-3 font-semibold">{texts.statuses[art.status]}</td>
+                  <td className="p-3 text-right tabular-nums">{formatNumberFr(art.views, language)}</td>
                   <td className="p-3 text-right whitespace-nowrap space-x-2">
                     <Link
                       to={`/article/${art.slug}`}
@@ -436,6 +437,8 @@ export const CmsArticleEditorModule: React.FC<{
     journalists,
     media,
     permissions,
+    texts,
+    language,
     saveArticle,
     changeArticleStatus,
     pushToast,
@@ -445,14 +448,15 @@ export const CmsArticleEditorModule: React.FC<{
 
   const buildEmptyDraft = useCallback((): Article => {
     const defaultImg = media.find((m) => m.type === 'image');
+    const firstCat = categories[0];
     return {
       id: '',
       slug: '',
       kicker: 'Enquête · Actualité',
       title: '',
       deck: '',
-      category: 'politique',
-      subtopic: 'Parlement',
+      category: firstCat?.slug || '',
+      subtopic: firstCat?.subtopics?.[0] || '',
       badge: null,
       status: 'brouillon',
       authorId: journalists[0]?.id || '',
@@ -483,7 +487,7 @@ export const CmsArticleEditorModule: React.FC<{
         },
       ],
     };
-  }, [journalists, media]);
+  }, [categories, journalists, media]);
 
   const [draft, setDraft] = useState<Article>(() => existing || buildEmptyDraft());
   const [tagsInput, setTagsInput] = useState((draft.tags || []).join(', '));
@@ -520,6 +524,20 @@ export const CmsArticleEditorModule: React.FC<{
       setDraft((prev) => (prev.authorId ? prev : { ...prev, authorId: journalists[0].id }));
     }
   }, [editingId, draft.authorId, journalists]);
+
+  useEffect(() => {
+    if (!editingId && !draft.category && categories.length > 0) {
+      setDraft((prev) =>
+        prev.category
+          ? prev
+          : {
+              ...prev,
+              category: categories[0].slug,
+              subtopic: prev.subtopic || categories[0].subtopics?.[0] || '',
+            }
+      );
+    }
+  }, [editingId, draft.category, categories]);
 
   const wordCount = useMemo(() => {
     return draft.blocks
@@ -611,7 +629,7 @@ export const CmsArticleEditorModule: React.FC<{
       const saved = await saveArticle(finalArticle, {
         isExisting: Boolean(editingId),
         revisionNote: nextStatus
-          ? `Sauvegarde (${FR_TEXTS.statuses[nextStatus]})`
+          ? `Sauvegarde (${texts.statuses[nextStatus]})`
           : 'Édition manuelle',
       });
       if (nextStatus && nextStatus !== saved.status) {
@@ -648,7 +666,7 @@ export const CmsArticleEditorModule: React.FC<{
             {editingId ? 'Modifier l’article' : 'Nouvel article'}
           </h1>
           <p className="text-xs text-[#57534E] dark:text-[#9CA3AF]">
-            Statut actuel : <strong>{FR_TEXTS.statuses[draft.status]}</strong> · Version serveur : v{draft.version || 1} ·{' '}
+            Statut actuel : <strong>{texts.statuses[draft.status]}</strong> · Version serveur : v{draft.version || 1} ·{' '}
             <span className="tabular-nums">{wordCount} mots</span>
           </p>
         </div>
@@ -993,7 +1011,15 @@ export const CmsArticleEditorModule: React.FC<{
               <span className="text-[#57534E] block mb-1">Rubrique</span>
               <select
                 value={draft.category}
-                onChange={(e) => setDraft({ ...draft, category: e.target.value as CategorySlug })}
+                onChange={(e) => {
+                  const nextSlug = e.target.value as CategorySlug;
+                  const nextCat = categories.find((c) => c.slug === nextSlug);
+                  const nextSub =
+                    nextCat && nextCat.subtopics.length > 0 && !nextCat.subtopics.includes(draft.subtopic)
+                      ? nextCat.subtopics[0]
+                      : draft.subtopic;
+                  setDraft({ ...draft, category: nextSlug, subtopic: nextSub });
+                }}
                 className="w-full p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
               >
                 {categories.map((c) => (
@@ -1002,6 +1028,23 @@ export const CmsArticleEditorModule: React.FC<{
                   </option>
                 ))}
               </select>
+            </label>
+
+            <label className="block">
+              <span className="text-[#57534E] block mb-1">Sous-rubrique</span>
+              <input
+                type="text"
+                list="cms-article-subtopics"
+                value={draft.subtopic}
+                onChange={(e) => setDraft({ ...draft, subtopic: e.target.value })}
+                placeholder="Ex. Analyse, Institutions..."
+                className="w-full p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+              />
+              <datalist id="cms-article-subtopics">
+                {(categories.find((c) => c.slug === draft.category)?.subtopics || []).map((s) => (
+                  <option key={s} value={s} />
+                ))}
+              </datalist>
             </label>
 
             <label className="block">
@@ -1193,7 +1236,7 @@ export const CmsArticleEditorModule: React.FC<{
                       {rev.note}
                     </p>
                     <p className="text-[#57534E]">
-                      {rev.authorName} · {formatRelativeTime(rev.savedAt)}
+                      {rev.authorName} · {formatRelativeTime(rev.savedAt, language)}
                     </p>
                   </li>
                 ))}
@@ -1210,7 +1253,7 @@ export const CmsArticleEditorModule: React.FC<{
 export const CmsWorkflowModule: React.FC<{ onOpenEditor: (id: string) => void }> = ({
   onOpenEditor,
 }) => {
-  const { articles, journalists, permissions, changeArticleStatus, addInternalNote } = useEditorial();
+  const { articles, journalists, texts, changeArticleStatus, addInternalNote } = useEditorial();
   const [noteInput, setNoteInput] = useState<Record<string, string>>({});
 
   const columns: ArticleStatus[] = [
@@ -1240,7 +1283,7 @@ export const CmsWorkflowModule: React.FC<{ onOpenEditor: (id: string) => void }>
               className="p-4 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-3"
             >
               <div className="flex items-center justify-between pb-2 border-b border-[#E2DDD3] dark:border-[#262C36]">
-                <h2 className="font-editorial font-bold text-lg">{FR_TEXTS.statuses[status]}</h2>
+                <h2 className="font-editorial font-bold text-lg">{texts.statuses[status]}</h2>
                 <span className="text-xs font-semibold tabular-nums text-[#57534E]">
                   {articles.filter((a) => a.status === status).length}
                 </span>
@@ -1391,7 +1434,7 @@ export const CmsWorkflowModule: React.FC<{ onOpenEditor: (id: string) => void }>
 export const CmsPlanningModule: React.FC<{ onOpenEditor: (id: string) => void }> = ({
   onOpenEditor,
 }) => {
-  const { articles } = useEditorial();
+  const { articles, texts, language } = useEditorial();
   const scheduledAndRecent = useMemo(
     () =>
       [...articles]
@@ -1419,7 +1462,7 @@ export const CmsPlanningModule: React.FC<{ onOpenEditor: (id: string) => void }>
           <div key={art.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <span className="text-xs uppercase tracking-wider font-semibold text-[#102A43] dark:text-sky-300">
-                {FR_TEXTS.statuses[art.status]} · {art.category}
+                {texts.statuses[art.status]} · {art.category}
               </span>
               <button
                 type="button"
@@ -1430,7 +1473,7 @@ export const CmsPlanningModule: React.FC<{ onOpenEditor: (id: string) => void }>
               </button>
             </div>
             <div className="text-xs text-[#57534E] tabular-nums shrink-0">
-              {formatFrenchDate(art.scheduledFor || art.publishedAt, true)}
+              {formatFrenchDate(art.scheduledFor || art.publishedAt, true, language)}
             </div>
           </div>
         ))}

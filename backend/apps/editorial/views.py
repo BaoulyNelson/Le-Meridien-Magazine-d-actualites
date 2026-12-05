@@ -1,10 +1,11 @@
 """Vues API éditoriales publiques et back-office rédactionnel (/api/v1/)."""
 from django.core.cache import cache
 from django.db import transaction
-from django.db.models import Count, F, Prefetch, Q
+from django.db.models import Count, F, Prefetch, ProtectedError, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
+from django.utils.text import slugify
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
@@ -376,7 +377,7 @@ class CmsMediaAssetViewSet(viewsets.ModelViewSet):
 
     def create(self, request, *args, **kwargs):
         title = sanitize_plain_text(str(request.data.get("title", "")))
-        asset_type = str(request.data.get("asset_type", "image"))
+        asset_type = str(request.data.get("asset_type", "auto")).strip().lower() or "auto"
         caption = sanitize_plain_text(str(request.data.get("caption", "")))
         credit = sanitize_plain_text(str(request.data.get("credit", ""))) or request.user.full_name
         crop_focus = str(request.data.get("crop_focus", "center"))
@@ -385,12 +386,16 @@ class CmsMediaAssetViewSet(viewsets.ModelViewSet):
 
         uploaded_file = request.FILES.get("file")
         if uploaded_file is not None:
-            _, real_mime = validate_and_rename_upload(uploaded_file, asset_type)
+            _, real_mime, resolved_type, original_filename, file_size = validate_and_rename_upload(
+                uploaded_file, asset_type
+            )
             asset = MediaAsset.objects.create(
-                title=title or uploaded_file.name,
-                asset_type=asset_type,
+                title=title or original_filename,
+                asset_type=resolved_type,
                 file=uploaded_file,
                 mime_type=real_mime,
+                original_filename=original_filename,
+                file_size=file_size,
                 caption=caption,
                 credit=credit,
                 crop_focus=crop_focus,
@@ -410,9 +415,20 @@ class CmsMediaAssetViewSet(viewsets.ModelViewSet):
                     },
                     status=400,
                 )
+            resolved_ext_type = asset_type
+            if resolved_ext_type not in {"image", "video", "audio", "document"}:
+                lower_url = external_url.lower().split("?")[0]
+                if lower_url.endswith((".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif")):
+                    resolved_ext_type = "image"
+                elif lower_url.endswith((".mp4", ".webm", ".mov")):
+                    resolved_ext_type = "video"
+                elif lower_url.endswith((".mp3", ".m4a", ".ogg", ".wav")):
+                    resolved_ext_type = "audio"
+                else:
+                    resolved_ext_type = "document"
             asset = MediaAsset.objects.create(
-                title=title or "Média externe",
-                asset_type=asset_type,
+                title=title or "Ressource externe",
+                asset_type=resolved_ext_type,
                 external_url=external_url,
                 caption=caption,
                 credit=credit,
@@ -421,6 +437,13 @@ class CmsMediaAssetViewSet(viewsets.ModelViewSet):
             )
         log_activity(request.user, "Ajout média", asset.title)
         return Response(MediaAssetSerializer(asset).data, status=status.HTTP_201_CREATED)
+
+    def perform_destroy(self, instance):
+        title = instance.title
+        if instance.file:
+            instance.file.delete(save=False)
+        instance.delete()
+        log_activity(self.request.user, "Suppression média", title)
 
 
 class CmsFrontPageView(APIView):
@@ -468,6 +491,51 @@ class CmsFrontPageView(APIView):
         )
 
 
+class CmsCategoryViewSet(viewsets.ModelViewSet):
+    queryset = Category.objects.prefetch_related("subtopics").all()
+    serializer_class = CategorySerializer
+    lookup_field = "slug"
+
+    def get_permissions(self):
+        if self.request.method in ("GET", "HEAD", "OPTIONS"):
+            return [IsAuthenticated(), CanAccessCms()]
+        return [IsAuthenticated(), CanPublishEditorial()]
+
+    def perform_create(self, serializer):
+        category = serializer.save()
+        log_activity(self.request.user, "Création de rubrique", category.name)
+        cache.delete("public_frontpage_payload")
+
+    def perform_update(self, serializer):
+        category = serializer.save()
+        log_activity(self.request.user, "Modification de rubrique", category.name)
+        cache.delete("public_frontpage_payload")
+
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
+        cat_name = instance.name
+        try:
+            instance.delete()
+        except ProtectedError:
+            return Response(
+                {
+                    "error": {
+                        "code": "rubrique_utilisee",
+                        "message": (
+                            "Impossible de supprimer cette rubrique car des articles, dossiers, "
+                            "directs ou contenus communautaires y sont rattachés."
+                        ),
+                        "details": None,
+                        "status_code": status.HTTP_409_CONFLICT,
+                    }
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+        log_activity(request.user, "Suppression de rubrique", cat_name)
+        cache.delete("public_frontpage_payload")
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
 class CmsCategorySubtopicView(APIView):
     permission_classes = [IsAuthenticated, CanPublishEditorial]
 
@@ -486,7 +554,11 @@ class CmsCategorySubtopicView(APIView):
                 },
                 status=400,
             )
-        Subtopic.objects.get_or_create(category=category, name=name)
+        Subtopic.objects.get_or_create(
+            category=category,
+            slug=slugify(name) or "sous-rubrique",
+            defaults={"name": name},
+        )
         cache.delete("public_frontpage_payload")
         return Response(CategorySerializer(category).data, status=status.HTTP_201_CREATED)
 

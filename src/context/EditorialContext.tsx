@@ -15,6 +15,7 @@ import {
   confirmPasswordResetApi,
   confirmPublicNewsletterApi,
   createAdCampaignApi,
+  createCmsCategoryApi,
   createCmsJobOpeningApi,
   createCmsPodcastApi,
   createCmsUserApi,
@@ -23,6 +24,8 @@ import {
   createNewsletterCampaignApi,
   createPollApi,
   deleteCmsArticleApi,
+  deleteCmsCategoryApi,
+  deleteCmsMediaApi,
   deleteGdprAccountApi,
   exportGdprApi,
   fetchAuthMe,
@@ -72,6 +75,7 @@ import {
   toggleTaskApi,
   unlinkGoogleApi,
   unsubscribePublicNewsletterApi,
+  updateCmsCategoryApi,
   updateCmsJobApplicationStatusApi,
   updateCmsKeyFigureApi,
   updateCmsMediaApi,
@@ -84,6 +88,7 @@ import {
   votePollApi,
 } from '../hooks/useEditorialApi';
 import { CATEGORIES, FR_TEXTS, ROLE_PERMISSIONS } from '../i18n/fr';
+import { AppTexts, getTexts } from '../i18n/translations';
 import {
   ActivityLog,
   AdInquiryItem,
@@ -120,6 +125,7 @@ import {
   RolePermissions,
   SiteSettings,
   SubscriptionPlan,
+  SupportedLanguage,
   UserRoleId,
   VideoItem,
 } from '../types/editorial';
@@ -127,8 +133,11 @@ import {
   CookieConsentChoice,
   FontSizeChoice,
   getUiPreferences,
+  LanguageChoice,
+  normalizeLanguageCode,
   saveCookieConsentPreference,
   saveFontSizePreference,
+  saveLanguagePreference,
   saveReadingModePreference,
   saveThemePreference,
   ThemeChoice,
@@ -143,13 +152,21 @@ export interface ToastMessage {
 const DEFAULT_SETTINGS: SiteSettings = {
   magazineName: FR_TEXTS.brand.name,
   slogan: FR_TEXTS.brand.slogan,
-  regionCoverage: 'France, Europe, Afrique francophone & Caraïbes',
+  editionLabel: FR_TEXTS.brand.edition,
+  regionCoverage: 'Couverture internationale et régionale',
+  logoUrl: '',
+  faviconUrl: '',
   primaryColor: '#102A43',
   accentColor: '#B91C1C',
   defaultLanguage: 'fr',
+  supportedLanguages: ['fr', 'en', 'es'],
+  contactEmail: 'redaction@exemple.org',
+  legalPublisher: 'Éditeur indépendant de démonstration',
+  legalAddress: 'Adresse configurable dans la console',
+  demoDisclaimer: FR_TEXTS.brand.demoDisclaimer,
   seoGlobalTitle: `${FR_TEXTS.brand.name} — ${FR_TEXTS.brand.slogan}`,
   seoGlobalDescription:
-    "Actualités politiques, économiques, internationales, scientifiques et culturelles en français.",
+    'Enquêtes, analyses politiques, économie, culture, sciences et planète.',
   cookiesPolicyVersion: '2026.1',
   socialLinks: {
     x: 'https://x.com',
@@ -158,8 +175,9 @@ const DEFAULT_SETTINGS: SiteSettings = {
     instagram: 'https://instagram.com',
     youtube: 'https://youtube.com',
   },
-  weatherDisplay: 'Paris 14 °C · Lyon 16 °C',
-  exchangeDisplay: 'EUR/USD 1,09 · CAC 40 +0,4 %',
+  showUtilityTicker: false,
+  weatherDisplay: '',
+  exchangeDisplay: '',
 };
 
 interface EditorialContextValue {
@@ -168,6 +186,8 @@ interface EditorialContextValue {
   readingMode: boolean;
   fontSize: FontSizeChoice;
   cookieConsent: CookieConsentChoice;
+  language: SupportedLanguage;
+  texts: AppTexts;
   authUser: AuthUser | null;
   permissions: RolePermissions;
   articles: Article[];
@@ -213,6 +233,7 @@ interface EditorialContextValue {
   setReadingMode: (v: boolean) => void;
   setFontSize: (s: FontSizeChoice) => void;
   setCookieConsent: (v: 'all' | 'essential') => void;
+  setLanguage: (lang: SupportedLanguage) => void;
   loginWithPassword: (email: string, password: string) => Promise<AuthUser>;
   registerReader: (email: string, fullName: string, password: string) => Promise<void>;
   logoutReader: () => Promise<void>;
@@ -266,14 +287,34 @@ interface EditorialContextValue {
   addLiveUpdate: (liveBlogId: string, title: string, content: string, isKeyEvent?: boolean) => Promise<void>;
   uploadMediaAsset: (input: {
     title: string;
-    assetType: MediaAsset['type'];
+    assetType: MediaAsset['type'] | 'auto';
     caption: string;
     credit: string;
     cropFocus?: MediaAsset['cropFocus'];
     file?: File;
     externalUrl?: string;
-  }) => Promise<void>;
+  }) => Promise<MediaAsset | null>;
   updateMediaAsset: (asset: MediaAsset) => Promise<void>;
+  deleteMediaAsset: (mediaId: string) => Promise<void>;
+  createCategory: (input: {
+    slug?: string;
+    name: string;
+    description: string;
+    accentColor: string;
+    displayOrder?: number;
+    subtopics?: string[];
+  }) => Promise<CategoryInfo | null>;
+  updateCategory: (
+    slug: CategorySlug,
+    input: {
+      name: string;
+      description: string;
+      accentColor: string;
+      displayOrder?: number;
+      subtopics?: string[];
+    }
+  ) => Promise<CategoryInfo | null>;
+  deleteCategory: (slug: CategorySlug) => Promise<boolean>;
   addCategorySubtopic: (slug: CategorySlug, subtopic: string) => Promise<void>;
   addJournalist: (journalist: Journalist) => Promise<void>;
   createPoll: (question: string, category: CategorySlug, options: string[]) => Promise<void>;
@@ -348,6 +389,9 @@ export const EditorialProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [fontSize, setFontSizeState] = useState<FontSizeChoice>(initialPrefs.fontSize);
   const [cookieConsent, setCookieConsentState] = useState<CookieConsentChoice>(
     initialPrefs.cookieConsent
+  );
+  const [explicitLanguage, setExplicitLanguage] = useState<LanguageChoice | null>(
+    initialPrefs.language
   );
   const [votedPolls, setVotedPolls] = useState<Record<string, string>>({});
   const [commentVotes, setCommentVotes] = useState<Record<string, 'up' | 'down'>>({});
@@ -555,6 +599,11 @@ export const EditorialProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const setCookieConsent = useCallback((v: 'all' | 'essential') => {
     setCookieConsentState(v);
     saveCookieConsentPreference(v);
+  }, []);
+
+  const setLanguage = useCallback((lang: SupportedLanguage) => {
+    setExplicitLanguage(lang);
+    saveLanguagePreference(lang);
   }, []);
 
   /* ==================== Actions Auth & Lecteur ==================== */
@@ -1017,7 +1066,7 @@ export const EditorialProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const uploadMediaAsset = useCallback(
     async (input: {
       title: string;
-      assetType: MediaAsset['type'];
+      assetType: MediaAsset['type'] | 'auto';
       caption: string;
       credit: string;
       cropFocus?: MediaAsset['cropFocus'];
@@ -1025,11 +1074,13 @@ export const EditorialProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       externalUrl?: string;
     }) => {
       try {
-        await uploadCmsMediaApi(input);
+        const created = await uploadCmsMediaApi(input);
         await queryClient.invalidateQueries({ queryKey: ['cms', 'media'] });
-        pushToast('Média enregistré dans la médiathèque.', 'success');
+        pushToast('Fichier enregistré dans la médiathèque.', 'success');
+        return created;
       } catch (err) {
         handleApiError(err);
+        return null;
       }
     },
     [handleApiError, pushToast, queryClient]
@@ -1043,6 +1094,80 @@ export const EditorialProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         pushToast('Métadonnées média mises à jour.', 'success');
       } catch (err) {
         handleApiError(err);
+      }
+    },
+    [handleApiError, pushToast, queryClient]
+  );
+
+  const deleteMediaAsset = useCallback(
+    async (mediaId: string) => {
+      try {
+        await deleteCmsMediaApi(mediaId);
+        await queryClient.invalidateQueries({ queryKey: ['cms', 'media'] });
+        pushToast('Fichier supprimé de la médiathèque.', 'warning');
+      } catch (err) {
+        handleApiError(err);
+      }
+    },
+    [handleApiError, pushToast, queryClient]
+  );
+
+  const createCategory = useCallback(
+    async (input: {
+      slug?: string;
+      name: string;
+      description: string;
+      accentColor: string;
+      displayOrder?: number;
+      subtopics?: string[];
+    }) => {
+      try {
+        const created = await createCmsCategoryApi(input);
+        await queryClient.invalidateQueries({ queryKey: ['public', 'frontpage'] });
+        pushToast(`Rubrique « ${created.name} » créée.`, 'success');
+        return created;
+      } catch (err) {
+        handleApiError(err);
+        return null;
+      }
+    },
+    [handleApiError, pushToast, queryClient]
+  );
+
+  const updateCategory = useCallback(
+    async (
+      slug: CategorySlug,
+      input: {
+        name: string;
+        description: string;
+        accentColor: string;
+        displayOrder?: number;
+        subtopics?: string[];
+      }
+    ) => {
+      try {
+        const updated = await updateCmsCategoryApi(slug, input);
+        await queryClient.invalidateQueries({ queryKey: ['public', 'frontpage'] });
+        pushToast(`Rubrique « ${updated.name} » mise à jour.`, 'success');
+        return updated;
+      } catch (err) {
+        handleApiError(err);
+        return null;
+      }
+    },
+    [handleApiError, pushToast, queryClient]
+  );
+
+  const deleteCategory = useCallback(
+    async (slug: CategorySlug) => {
+      try {
+        await deleteCmsCategoryApi(slug);
+        await queryClient.invalidateQueries({ queryKey: ['public', 'frontpage'] });
+        pushToast('Rubrique supprimée.', 'warning');
+        return true;
+      } catch (err) {
+        handleApiError(err);
+        return false;
       }
     },
     [handleApiError, pushToast, queryClient]
@@ -1336,7 +1461,7 @@ export const EditorialProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   }, []);
 
   /* ==================== Valeurs exposées ==================== */
-  const categories = frontpageQuery.data?.categories ?? CATEGORIES;
+  const categories = frontpageQuery.data?.categories ?? (frontpageQuery.isLoading ? CATEGORIES : []);
   const journalists = frontpageQuery.data?.authors ?? [];
   const dossiers = frontpageQuery.data?.dossiers ?? [];
   const liveBlogs = frontpageQuery.data?.liveBlogs ?? [];
@@ -1352,6 +1477,20 @@ export const EditorialProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const plans = businessQuery.data?.plans ?? [];
   const settings = businessQuery.data?.settings ?? DEFAULT_SETTINGS;
+  const language: SupportedLanguage = useMemo(() => {
+    const candidate = explicitLanguage || normalizeLanguageCode(settings.defaultLanguage);
+    const allowed = settings.supportedLanguages?.length ? settings.supportedLanguages : ['fr', 'en', 'es'];
+    return allowed.includes(candidate) ? candidate : normalizeLanguageCode(settings.defaultLanguage);
+  }, [explicitLanguage, settings.defaultLanguage, settings.supportedLanguages]);
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = language;
+    }
+  }, [language]);
+
+  const texts = useMemo(() => getTexts(language), [language]);
+
   const keyFigure: KeyFigure = businessQuery.data?.keyFigure ?? {
     valueLabel: '',
     description: '',
@@ -1385,6 +1524,8 @@ export const EditorialProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     readingMode,
     fontSize,
     cookieConsent,
+    language,
+    texts,
     authUser,
     permissions,
     articles,
@@ -1430,6 +1571,7 @@ export const EditorialProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setReadingMode,
     setFontSize,
     setCookieConsent,
+    setLanguage,
     loginWithPassword,
     registerReader,
     logoutReader,
@@ -1468,6 +1610,10 @@ export const EditorialProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     addLiveUpdate,
     uploadMediaAsset,
     updateMediaAsset,
+    deleteMediaAsset,
+    createCategory,
+    updateCategory,
+    deleteCategory,
     addCategorySubtopic,
     addJournalist,
     createPoll,

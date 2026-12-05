@@ -1,5 +1,6 @@
 /* Bouton officiel « Continuer avec Google » conforme aux règles d'accessibilité et de charte graphique */
 import React from 'react';
+import { useEditorial } from '../../context/EditorialContext';
 
 interface GoogleSignInButtonProps {
   onClick: () => void;
@@ -13,9 +14,12 @@ export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({
   onClick,
   disabled = false,
   loading = false,
-  label = 'Continuer avec Google',
+  label,
   className = '',
 }) => {
+  const { texts } = useEditorial();
+  const resolvedLabel = label ?? texts.utility.continueWithGoogle;
+
   return (
     <button
       type="button"
@@ -47,7 +51,7 @@ export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({
           d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58Z"
         />
       </svg>
-      <span>{loading ? 'Redirection vers Google...' : label}</span>
+      <span>{loading ? texts.utility.redirectingGoogle : resolvedLabel}</span>
     </button>
   );
 };

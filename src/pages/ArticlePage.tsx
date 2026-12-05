@@ -30,7 +30,11 @@ import { SeoHead } from '../components/common/SeoHead';
 import { ArticleCard } from '../components/editorial/ArticleCard';
 import { useEditorial } from '../context/EditorialContext';
 import { useArticleCommentsQuery, useArticleDetailQuery } from '../hooks/useEditorialApi';
-import { FR_TEXTS } from '../i18n/fr';
+import {
+  translateBadge,
+  translateCategoryName,
+  translateSubtopicName,
+} from '../i18n/translations';
 import { formatFrenchDate } from '../utils/formatters';
 
 export const ArticlePage: React.FC = () => {
@@ -52,6 +56,9 @@ export const ArticlePage: React.FC = () => {
     commentVotes,
     reportComment,
     pushToast,
+    settings,
+    texts,
+    language,
   } = useEditorial();
 
   const detailQuery = useArticleDetailQuery(slug);
@@ -121,13 +128,16 @@ export const ArticlePage: React.FC = () => {
   if (detailQuery.isError && !article) {
     return (
       <main className="max-w-[760px] mx-auto px-4 md:px-6 py-20 text-center space-y-4">
-        <SeoHead title={`Article introuvable — ${FR_TEXTS.brand.name}`} description="Article introuvable." />
-        <h1 className="font-editorial text-3xl font-bold">Cet article n’est pas disponible</h1>
+        <SeoHead
+          title={`${texts.article.notFoundTitle} — ${settings.magazineName}`}
+          description={texts.article.notFoundBody}
+        />
+        <h1 className="font-editorial text-3xl font-bold">{texts.article.notFoundHeading}</h1>
         <p className="text-sm text-[#57534E] dark:text-[#9CA3AF]">
-          L’article demandé n’existe pas ou n’est pas encore publié.
+          {texts.article.notFoundBody}
         </p>
         <Link to="/" className="inline-block px-5 py-2.5 text-xs font-semibold bg-[#102A43] text-white">
-          Retour à la Une
+          {texts.article.backHome}
         </Link>
       </main>
     );
@@ -174,7 +184,7 @@ export const ArticlePage: React.FC = () => {
       }
     }
     const utterance = new SpeechSynthesisUtterance(textParts.join('. '));
-    utterance.lang = 'fr-FR';
+    utterance.lang = language === 'en' ? 'en-US' : language === 'es' ? 'es-ES' : 'fr-FR';
     utterance.onend = () => setIsListening(false);
     utterance.onerror = () => setIsListening(false);
     window.speechSynthesis.cancel();
@@ -185,7 +195,7 @@ export const ArticlePage: React.FC = () => {
   const handleCopy = () => {
     navigator.clipboard?.writeText(window.location.href).catch(() => {});
     setCopied(true);
-    pushToast(FR_TEXTS.article.linkCopied, 'success');
+    pushToast(texts.article.linkCopied, 'success');
     setTimeout(() => setCopied(false), 2500);
   };
 
@@ -219,7 +229,7 @@ export const ArticlePage: React.FC = () => {
       }
     >
       <SeoHead
-        title={`${article.seoTitle || article.title} — ${FR_TEXTS.brand.name}`}
+        title={`${article.seoTitle || article.title} — ${settings.magazineName}`}
         description={article.seoDescription || article.deck}
         article={article}
         author={author}
@@ -228,7 +238,7 @@ export const ArticlePage: React.FC = () => {
       {/* Barre de progression de lecture */}
       <div
         role="progressbar"
-        aria-label={FR_TEXTS.article.readingProgress}
+        aria-label={texts.article.readingProgress}
         aria-valuenow={progress}
         aria-valuemin={0}
         aria-valuemax={100}
@@ -242,16 +252,16 @@ export const ArticlePage: React.FC = () => {
 
       <article className="max-w-[1200px] mx-auto px-4 md:px-6 pt-8 pb-16">
         {/* Fil d'Ariane */}
-        <nav aria-label="Fil d’Ariane" className="text-xs text-[#57534E] dark:text-[#9CA3AF] flex items-center gap-2 mb-6">
+        <nav aria-label={texts.article.breadcrumbLabel} className="text-xs text-[#57534E] dark:text-[#9CA3AF] flex items-center gap-2 mb-6">
           <Link to="/" className="hover:underline">
-            {FR_TEXTS.nav.home}
+            {texts.nav.home}
           </Link>
           <span aria-hidden="true">/</span>
           <Link to={`/rubrique/${article.category}`} className="hover:underline">
-            {category?.name || article.category}
+            {translateCategoryName(article.category, category?.name || article.category, language)}
           </Link>
           <span aria-hidden="true">/</span>
-          <span className="truncate max-w-[260px]">{article.subtopic}</span>
+          <span className="truncate max-w-[260px]">{translateSubtopicName(article.subtopic, language)}</span>
         </nav>
 
         {/* En-tête éditorial */}
@@ -264,7 +274,7 @@ export const ArticlePage: React.FC = () => {
               <>
                 <span aria-hidden="true">·</span>
                 <span className="font-bold uppercase tracking-wider text-[#B91C1C] dark:text-red-400">
-                  {article.badge}
+                  {translateBadge(article.badge, language)}
                 </span>
               </>
             )}
@@ -272,7 +282,7 @@ export const ArticlePage: React.FC = () => {
               <>
                 <span aria-hidden="true">·</span>
                 <span className="inline-flex items-center gap-1 text-[#854D0E] dark:text-amber-400 font-semibold">
-                  <Lock className="w-3 h-3" /> {FR_TEXTS.home.subscriberOnly}
+                  <Lock className="w-3 h-3" /> {texts.home.subscriberOnly}
                 </span>
               </>
             )}
@@ -290,9 +300,11 @@ export const ArticlePage: React.FC = () => {
           {article.factCheckVerdict && (
             <div className="mt-5 p-4 border border-[#E2DDD3] dark:border-[#262C36] bg-white dark:bg-[#151921]">
               <div className="flex items-center justify-between gap-2 text-xs uppercase tracking-widest mb-1">
-                <span>Affirmation vérifiée</span>
+                <span>{texts.article.claimVerified}</span>
                 <span className="font-bold text-[#B91C1C] dark:text-red-400">
-                  Verdict : {article.factCheckVerdict}
+                  {texts.article.verdictLabel} :{' '}
+                  {texts.media.verdicts[article.factCheckVerdict as keyof typeof texts.media.verdicts] ||
+                    article.factCheckVerdict}
                 </span>
               </div>
               <p className="font-prose text-sm italic">« {article.factCheckClaim} »</p>
@@ -313,9 +325,9 @@ export const ArticlePage: React.FC = () => {
                   <div className="text-xs">
                     <p className="font-semibold text-sm group-hover:underline">{author.name}</p>
                     <p className="text-[#57534E] dark:text-[#9CA3AF]">
-                      {FR_TEXTS.article.publishedOn} {formatFrenchDate(article.publishedAt, true)} ·{' '}
+                      {texts.article.publishedOn} {formatFrenchDate(article.publishedAt, true, language)} ·{' '}
                       <span className="tabular-nums">
-                        {article.readTimeMinutes} {FR_TEXTS.article.readTimeSuffix}
+                        {article.readTimeMinutes} {texts.article.readTimeSuffix}
                       </span>
                     </p>
                   </div>
@@ -332,7 +344,7 @@ export const ArticlePage: React.FC = () => {
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#D6CEBE] dark:border-[#2C333F] hover:border-[#102A43]"
                 >
                   {isListening ? <Pause className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
-                  <span>{isListening ? FR_TEXTS.article.pauseAudio : FR_TEXTS.article.listenArticle}</span>
+                  <span>{isListening ? texts.article.pauseAudio : texts.article.listenArticle}</span>
                 </button>
               )}
 
@@ -347,7 +359,7 @@ export const ArticlePage: React.FC = () => {
               >
                 <BookOpen className="w-3.5 h-3.5" />
                 <span>
-                  {readingMode ? FR_TEXTS.article.exitReadingMode : FR_TEXTS.article.readingMode}
+                  {readingMode ? texts.article.exitReadingMode : texts.article.readingMode}
                 </span>
               </button>
 
@@ -379,17 +391,17 @@ export const ArticlePage: React.FC = () => {
                 }`}
               >
                 <Bookmark className="w-3.5 h-3.5" fill={isSaved ? 'currentColor' : 'none'} />
-                <span>{isSaved ? FR_TEXTS.article.savedFavorite : FR_TEXTS.article.saveFavorite}</span>
+                <span>{isSaved ? texts.article.savedFavorite : texts.article.saveFavorite}</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleCopy}
-                aria-label={FR_TEXTS.article.copyLink}
+                aria-label={texts.article.copyLink}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#D6CEBE] dark:border-[#2C333F]"
               >
                 {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{copied ? 'Copié' : 'Lien'}</span>
+                <span>{copied ? '✓' : texts.article.copyLink}</span>
               </button>
             </div>
           </div>
@@ -398,14 +410,14 @@ export const ArticlePage: React.FC = () => {
             <div className="mt-4 p-3 bg-[#102A43] text-white flex items-center justify-between gap-3 text-xs">
               <div className="flex items-center gap-2">
                 <Volume2 className="w-4 h-4 shrink-0" />
-                <span>Lecture vocale en cours (synthèse vocale du navigateur)...</span>
+                <span>{texts.article.voicePlaying}</span>
               </div>
               <button
                 type="button"
                 onClick={handleToggleSpeech}
                 className="px-3 py-1 bg-white text-[#102A43] font-semibold"
               >
-                Arrêter
+                {texts.article.stopVoice}
               </button>
             </div>
           )}
@@ -416,7 +428,7 @@ export const ArticlePage: React.FC = () => {
           <EditorialImage src={article.image} alt={article.title} aspectClass="aspect-[16/9]" priority />
           <figcaption className="mt-2 text-xs text-[#57534E] dark:text-[#9CA3AF] flex flex-wrap justify-between gap-2">
             <span className="font-prose italic">{article.imageCaption}</span>
-            <span>Crédit : {article.imageCredit}</span>
+            <span>{texts.article.creditLabel} : {article.imageCredit}</span>
           </figcaption>
         </figure>
 
@@ -544,9 +556,9 @@ export const ArticlePage: React.FC = () => {
                             <XAxis dataKey="label" tick={{ fontSize: 12 }} />
                             <YAxis tick={{ fontSize: 12 }} unit={` ${block.unit}`} width={60} />
                             <Tooltip />
-                            <Bar dataKey="value" name="Capacité cible" fill="#102A43" />
+                            <Bar dataKey="value" name={texts.article.targetCapacity} fill="#102A43" />
                             {block.data[0]?.secondary !== undefined && (
-                              <Bar dataKey="secondary" name="Scénario tendanciel" fill="#9CA3AF" />
+                              <Bar dataKey="secondary" name={texts.article.baselineScenario} fill="#9CA3AF" />
                             )}
                           </BarChart>
                         </ResponsiveContainer>
@@ -564,7 +576,7 @@ export const ArticlePage: React.FC = () => {
                       className="my-5 py-3 border-t border-b border-[#E2DDD3] dark:border-[#262C36] font-sans-ui text-sm"
                     >
                       <span className="uppercase tracking-wider text-xs font-bold text-[#B91C1C] mr-2">
-                        {FR_TEXTS.article.readAlsoPrefix}
+                        {texts.article.readAlsoPrefix}
                       </span>
                       <Link to={`/article/${block.articleSlug}`} className="font-semibold hover:underline">
                         {block.label || target?.title || block.articleSlug}
@@ -594,23 +606,23 @@ export const ArticlePage: React.FC = () => {
                 <div className="h-16 bg-gradient-to-t from-[#FAF8F4] dark:from-[#0D1014] to-transparent -mt-16 relative z-10" />
                 <div className="p-8 border border-[#D6CEBE] dark:border-[#2C333F] bg-white dark:bg-[#151921] text-center space-y-4">
                   <Lock className="w-6 h-6 mx-auto text-[#854D0E] dark:text-amber-400" />
-                  <h3 className="font-editorial text-2xl font-bold">{FR_TEXTS.article.paywallTitle}</h3>
+                  <h3 className="font-editorial text-2xl font-bold">{texts.article.paywallTitle}</h3>
                   <p className="text-sm text-[#57534E] dark:text-[#9CA3AF] max-w-md mx-auto leading-relaxed">
-                    {FR_TEXTS.article.paywallDescription}
+                    {texts.article.paywallDescription}
                   </p>
                   <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
                     <Link
                       to="/abonnement"
                       className="px-6 py-2.5 text-sm font-semibold bg-[#102A43] text-white hover:bg-[#163A5F]"
                     >
-                      {FR_TEXTS.article.paywallCta}
+                      {texts.article.paywallCta}
                     </Link>
                     {!reader.isLoggedIn && (
                       <Link
                         to="/compte"
                         className="px-5 py-2.5 text-xs font-medium border border-[#D6CEBE] dark:border-[#2C333F] hover:border-[#102A43]"
                       >
-                        {FR_TEXTS.article.paywallLoginCta}
+                        {texts.article.paywallLoginCta}
                       </Link>
                     )}
                   </div>
@@ -622,7 +634,7 @@ export const ArticlePage: React.FC = () => {
             <div className="mt-10 pt-6 border-t border-[#E2DDD3] dark:border-[#262C36] space-y-5">
               <div className="flex flex-wrap items-center gap-3 text-xs">
                 <span className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-wider text-[#57534E]">
-                  <Share2 className="w-3.5 h-3.5" /> {FR_TEXTS.article.shareLabel} :
+                  <Share2 className="w-3.5 h-3.5" /> {texts.article.shareLabel} :
                 </span>
                 <a
                   href={`https://wa.me/?text=${shareTitle}%20${shareUrl}`}
@@ -652,13 +664,13 @@ export const ArticlePage: React.FC = () => {
                   href={`mailto:?subject=${shareTitle}&body=${shareUrl}`}
                   className="px-3 py-1.5 border border-[#D6CEBE] dark:border-[#2C333F] hover:border-[#102A43]"
                 >
-                  Courriel
+                  {texts.article.emailShare}
                 </a>
               </div>
 
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <span className="uppercase tracking-wider text-[#57534E] font-semibold mr-1">
-                  {FR_TEXTS.article.tagsTitle} :
+                  {texts.article.tagsTitle} :
                 </span>
                 {article.tags.map((tag, i) => (
                   <React.Fragment key={tag}>
@@ -696,34 +708,34 @@ export const ArticlePage: React.FC = () => {
             {/* Commentaires */}
             <section className="mt-12 pt-8 border-t-2 border-[#141413] dark:border-[#FAF8F4]">
               <h2 className="font-editorial text-2xl font-bold mb-4">
-                {FR_TEXTS.article.commentsTitle} ({topLevelComments.length})
+                {texts.article.commentsTitle} ({topLevelComments.length})
               </h2>
 
               {reader.isLoggedIn ? (
                 <form onSubmit={handleCommentSubmit} className="mb-8 space-y-3">
                   <label htmlFor="comment-input" className="sr-only">
-                    Votre commentaire
+                    {texts.article.yourCommentLabel}
                   </label>
                   <textarea
                     id="comment-input"
                     rows={3}
                     value={commentText}
                     onChange={(e) => setCommentText(e.target.value)}
-                    placeholder={FR_TEXTS.article.commentPlaceholder}
+                    placeholder={texts.article.commentPlaceholder}
                     className="w-full p-3.5 text-sm bg-white dark:bg-[#151921] border border-[#D6CEBE] dark:border-[#2C333F] focus:outline-none focus:border-[#102A43]"
                   />
                   <button
                     type="submit"
                     className="px-5 py-2 text-xs font-semibold bg-[#102A43] text-white hover:bg-[#163A5F]"
                   >
-                    {FR_TEXTS.article.commentSubmit}
+                    {texts.article.commentSubmit}
                   </button>
                 </form>
               ) : (
                 <div className="mb-8 p-4 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] flex flex-wrap items-center justify-between gap-3 text-sm">
-                  <span className="text-[#57534E] dark:text-[#9CA3AF]">{FR_TEXTS.article.loginToComment}</span>
+                  <span className="text-[#57534E] dark:text-[#9CA3AF]">{texts.article.loginToComment}</span>
                   <Link to="/compte" className="px-4 py-2 text-xs font-semibold bg-[#102A43] text-white">
-                    Se connecter
+                    {texts.utility.login}
                   </Link>
                 </div>
               )}
@@ -743,10 +755,10 @@ export const ArticlePage: React.FC = () => {
                           )}
                           {c.status === 'en_attente' && (
                             <span className="px-1.5 py-0.5 text-[11px] font-semibold bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">
-                              En attente de modération
+                              {texts.article.pendingModeration}
                             </span>
                           )}
-                          <span className="text-[#57534E]">· {formatFrenchDate(c.createdAt)}</span>
+                          <span className="text-[#57534E]">· {formatFrenchDate(c.createdAt, false, language)}</span>
                         </div>
                         {c.status !== 'en_attente' && (
                           <button
@@ -755,7 +767,7 @@ export const ArticlePage: React.FC = () => {
                             className="inline-flex items-center gap-1 text-[#57534E] hover:text-[#B91C1C]"
                           >
                             <Flag className="w-3 h-3" />
-                            <span>{FR_TEXTS.article.report}</span>
+                            <span>{texts.article.report}</span>
                           </button>
                         )}
                       </div>
@@ -790,7 +802,7 @@ export const ArticlePage: React.FC = () => {
                             }}
                             className="hover:underline"
                           >
-                            {FR_TEXTS.article.reply}
+                            {texts.article.reply}
                           </button>
                         )}
                       </div>
@@ -801,7 +813,7 @@ export const ArticlePage: React.FC = () => {
                             type="text"
                             value={replyText}
                             onChange={(e) => setReplyText(e.target.value)}
-                            placeholder="Votre réponse..."
+                            placeholder={texts.article.replyPlaceholder}
                             className="flex-1 px-3 py-1.5 text-xs bg-white dark:bg-[#151921] border border-[#D6CEBE] dark:border-[#2C333F]"
                           />
                           <button
@@ -809,7 +821,7 @@ export const ArticlePage: React.FC = () => {
                             onClick={() => handleReplySubmit(c.id)}
                             className="px-3 py-1.5 text-xs font-semibold bg-[#102A43] text-white"
                           >
-                            Envoyer
+                            {texts.article.sendReply}
                           </button>
                         </div>
                       )}
@@ -829,10 +841,10 @@ export const ArticlePage: React.FC = () => {
                                   )}
                                   {rep.status === 'en_attente' && (
                                     <span className="px-1.5 py-0.5 text-[11px] font-semibold bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">
-                                      En attente de modération
+                                      {texts.article.pendingModeration}
                                     </span>
                                   )}
-                                  <span className="text-[#57534E]">· {formatFrenchDate(rep.createdAt)}</span>
+                                  <span className="text-[#57534E]">· {formatFrenchDate(rep.createdAt, false, language)}</span>
                                 </div>
                                 <p className="text-sm leading-relaxed">{rep.content}</p>
                                 {reader.isLoggedIn && rep.status !== 'en_attente' && (
@@ -845,7 +857,7 @@ export const ArticlePage: React.FC = () => {
                                       }}
                                       className="hover:underline"
                                     >
-                                      {FR_TEXTS.article.reply}
+                                      {texts.article.reply}
                                     </button>
                                   </div>
                                 )}
@@ -856,7 +868,7 @@ export const ArticlePage: React.FC = () => {
                                       type="text"
                                       value={replyText}
                                       onChange={(e) => setReplyText(e.target.value)}
-                                      placeholder="Votre réponse..."
+                                      placeholder={texts.article.replyPlaceholder}
                                       className="flex-1 px-3 py-1.5 text-xs bg-white dark:bg-[#151921] border border-[#D6CEBE] dark:border-[#2C333F]"
                                     />
                                     <button
@@ -864,7 +876,7 @@ export const ArticlePage: React.FC = () => {
                                       onClick={() => handleReplySubmit(rep.id)}
                                       className="px-3 py-1.5 text-xs font-semibold bg-[#102A43] text-white"
                                     >
-                                      Envoyer
+                                      {texts.article.sendReply}
                                     </button>
                                   </div>
                                 )}
@@ -882,10 +894,10 @@ export const ArticlePage: React.FC = () => {
                                           )}
                                           {sr.status === 'en_attente' && (
                                             <span className="px-1.5 py-0.5 text-[11px] font-semibold bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">
-                                              En attente de modération
+                                              {texts.article.pendingModeration}
                                             </span>
                                           )}
-                                          <span className="text-[#57534E]">· {formatFrenchDate(sr.createdAt)}</span>
+                                          <span className="text-[#57534E]">· {formatFrenchDate(sr.createdAt, false, language)}</span>
                                         </div>
                                         <p className="text-sm leading-relaxed">{sr.content}</p>
                                       </div>
@@ -909,7 +921,7 @@ export const ArticlePage: React.FC = () => {
             {headings.length > 0 && (
               <div className="p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36]">
                 <h3 className="text-xs uppercase tracking-widest font-semibold text-[#57534E] dark:text-[#9CA3AF] mb-3">
-                  {FR_TEXTS.article.tocTitle}
+                  {texts.article.tocTitle}
                 </h3>
                 <ol className="space-y-2 text-sm">
                   {headings.map((h, idx) => (
@@ -929,7 +941,7 @@ export const ArticlePage: React.FC = () => {
 
             <div className="p-5 bg-[#EFECE5]/70 dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36]">
               <h3 className="text-xs uppercase tracking-widest font-semibold text-[#57534E] dark:text-[#9CA3AF] mb-3">
-                Dans la même rubrique
+                {texts.article.sameSectionTitle}
               </h3>
               <div className="divide-y divide-[#E2DDD3] dark:divide-[#262C36]">
                 {related.map((rel) => (
@@ -942,7 +954,7 @@ export const ArticlePage: React.FC = () => {
 
         {/* Vous aimerez aussi & Article suivant */}
         <section className="mt-14 pt-8 border-t border-[#E2DDD3] dark:border-[#262C36]">
-          <h2 className="font-editorial text-2xl font-bold mb-6">{FR_TEXTS.article.youMightLike}</h2>
+          <h2 className="font-editorial text-2xl font-bold mb-6">{texts.article.youMightLike}</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {related.map((art) => (
               <ArticleCard key={art.id} article={art} />
@@ -953,7 +965,7 @@ export const ArticlePage: React.FC = () => {
             <div className="mt-10 p-6 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <span className="text-xs uppercase tracking-widest text-[#57534E]">
-                  {FR_TEXTS.article.nextArticle}
+                  {texts.article.nextArticle}
                 </span>
                 <h3 className="font-editorial text-xl font-bold mt-1">{nextArticle.title}</h3>
               </div>
@@ -961,7 +973,7 @@ export const ArticlePage: React.FC = () => {
                 to={`/article/${nextArticle.slug}`}
                 className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold bg-[#102A43] text-white shrink-0"
               >
-                <span>Lire la suite</span>
+                <span>{texts.home.readMore}</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
             </div>

@@ -1,6 +1,7 @@
 /* Jauge de robustesse à 4 niveaux + liste de vérification en temps réel */
 import React, { useMemo } from 'react';
 import { Check, Circle } from 'lucide-react';
+import { useEditorial } from '../../context/EditorialContext';
 import {
   evaluatePassword,
   PasswordEvaluation,
@@ -42,32 +43,51 @@ export const PasswordStrengthMeter: React.FC<PasswordStrengthMeterProps> = ({
   fullName,
   evaluation: externalEval,
 }) => {
+  const { language } = useEditorial();
   const evaluation = useMemo(
-    () => externalEval ?? evaluatePassword(password, { email, fullName }),
-    [email, externalEval, fullName, password]
+    () => externalEval ?? evaluatePassword(password, { email, fullName, language }),
+    [email, externalEval, fullName, language, password]
   );
 
   const style = LEVEL_STYLES[evaluation.level];
+  const headingLabel =
+    language === 'en'
+      ? 'Password strength'
+      : language === 'es'
+        ? 'Seguridad de la contraseña'
+        : 'Robustesse du mot de passe';
+  const emptyLabel =
+    language === 'en'
+      ? 'Not entered'
+      : language === 'es'
+        ? 'Sin introducir'
+        : 'Non saisi';
+  const criteriaAria =
+    language === 'en'
+      ? 'Password security criteria'
+      : language === 'es'
+        ? 'Criterios de seguridad'
+        : 'Critères de sécurité du mot de passe';
 
   return (
     <div className="mt-2 p-3 border border-[#E2DDD3] dark:border-[#262C36] bg-[#FAF8F4] dark:bg-[#0D1014] space-y-2.5 text-xs">
       <div className="flex items-center justify-between gap-2" aria-live="polite">
         <span className="text-[#57534E] dark:text-[#9CA3AF] font-medium">
-          Robustesse du mot de passe
+          {headingLabel}
         </span>
         <span className={`font-semibold ${password ? style.text : 'text-[#57534E] dark:text-[#9CA3AF]'}`}>
-          {password ? evaluation.label : 'Non saisi'}
+          {password ? evaluation.label : emptyLabel}
         </span>
       </div>
 
       {/* Barre à 4 segments */}
       <div
         role="progressbar"
-        aria-label="Niveau de robustesse du mot de passe"
+        aria-label={headingLabel}
         aria-valuemin={0}
         aria-valuemax={4}
         aria-valuenow={evaluation.barsFilled}
-        aria-valuetext={password ? evaluation.label : 'Non saisi'}
+        aria-valuetext={password ? evaluation.label : emptyLabel}
         className="grid grid-cols-4 gap-1.5"
       >
         {[1, 2, 3, 4].map((step) => {
@@ -92,7 +112,7 @@ export const PasswordStrengthMeter: React.FC<PasswordStrengthMeterProps> = ({
       )}
 
       {/* Liste de contrôle en temps réel */}
-      <ul className="space-y-1 pt-0.5" aria-label="Critères de sécurité du mot de passe">
+      <ul className="space-y-1 pt-0.5" aria-label={criteriaAria}>
         {evaluation.checks.map((item) => (
           <li
             key={item.id}

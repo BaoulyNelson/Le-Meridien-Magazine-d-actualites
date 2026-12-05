@@ -6,6 +6,7 @@ from .views import (
     CmsArticleViewSet,
     CmsAuthorViewSet,
     CmsCategorySubtopicView,
+    CmsCategoryViewSet,
     CmsFrontPageView,
     CmsLiveBlogViewSet,
     CmsMediaAssetViewSet,
@@ -23,6 +24,7 @@ public_router.register("articles", PublicArticleViewSet, basename="public-articl
 
 cms_router = DefaultRouter()
 cms_router.register("articles", CmsArticleViewSet, basename="cms-articles")
+cms_router.register("categories", CmsCategoryViewSet, basename="cms-categories")
 cms_router.register("media", CmsMediaAssetViewSet, basename="cms-media")
 cms_router.register("authors", CmsAuthorViewSet, basename="cms-authors")
 cms_router.register("live-blogs", CmsLiveBlogViewSet, basename="cms-live-blogs")

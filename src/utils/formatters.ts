@@ -1,44 +1,68 @@
-/* Utilitaires de formatage en français, calcul SEO et export */
+/* Utilitaires de formatage multilingue, taille de fichiers, calcul SEO et export */
+import { SupportedLanguage } from '../types/editorial';
 
-export function formatRelativeTime(isoDate: string): string {
+const LOCALE_MAP: Record<SupportedLanguage, string> = {
+  fr: 'fr-FR',
+  en: 'en-US',
+  es: 'es-ES',
+};
+
+export function formatRelativeTime(isoDate: string, lang: SupportedLanguage = 'fr'): string {
   const now = Date.now();
   const then = new Date(isoDate).getTime();
+  if (Number.isNaN(then)) return isoDate;
   const diffMin = Math.max(1, Math.floor((now - then) / 60000));
   if (diffMin < 60) {
+    if (lang === 'en') return `${diffMin} min ago`;
+    if (lang === 'es') return `hace ${diffMin} min`;
     return `il y a ${diffMin} min`;
   }
   const diffHours = Math.floor(diffMin / 60);
   if (diffHours < 24) {
+    if (lang === 'en') return `${diffHours} h ago`;
+    if (lang === 'es') return `hace ${diffHours} h`;
     return `il y a ${diffHours} h`;
   }
   const diffDays = Math.floor(diffHours / 24);
   if (diffDays === 1) {
+    if (lang === 'en') return 'yesterday';
+    if (lang === 'es') return 'ayer';
     return 'hier';
   }
   if (diffDays < 7) {
+    if (lang === 'en') return `${diffDays}d ago`;
+    if (lang === 'es') return `hace ${diffDays} d`;
     return `il y a ${diffDays} j`;
   }
-  return formatFrenchDate(isoDate);
+  return formatFrenchDate(isoDate, false, lang);
 }
 
-export function formatFrenchDate(isoDate: string, includeTime = false): string {
+export function formatFrenchDate(
+  isoDate: string,
+  includeTime = false,
+  lang: SupportedLanguage = 'fr'
+): string {
   const date = new Date(isoDate);
   if (Number.isNaN(date.getTime())) return isoDate;
-  const formatted = new Intl.DateTimeFormat('fr-FR', {
+  const locale = LOCALE_MAP[lang] || 'fr-FR';
+  const formatted = new Intl.DateTimeFormat(locale, {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
   }).format(date);
   if (!includeTime) return formatted;
-  const time = new Intl.DateTimeFormat('fr-FR', {
+  const time = new Intl.DateTimeFormat(locale, {
     hour: '2-digit',
     minute: '2-digit',
   }).format(date);
+  if (lang === 'en') return `${formatted} at ${time}`;
+  if (lang === 'es') return `${formatted} a las ${time}`;
   return `${formatted} à ${time}`;
 }
 
-export function formatTodayHeader(): string {
-  return new Intl.DateTimeFormat('fr-FR', {
+export function formatTodayHeader(lang: SupportedLanguage = 'fr'): string {
+  const locale = LOCALE_MAP[lang] || 'fr-FR';
+  return new Intl.DateTimeFormat(locale, {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -55,8 +79,16 @@ export function slugifyFrench(input: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
-export function formatNumberFr(value: number): string {
-  return new Intl.NumberFormat('fr-FR').format(value);
+export function formatNumberFr(value: number, lang: SupportedLanguage = 'fr'): string {
+  const locale = LOCALE_MAP[lang] || 'fr-FR';
+  return new Intl.NumberFormat(locale).format(value);
+}
+
+export function formatFileSize(bytes?: number): string {
+  if (!bytes || bytes <= 0) return '—';
+  if (bytes < 1024) return `${bytes} o`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} Ko`;
+  return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} Mo`;
 }
 
 export function computeReadabilityScore(

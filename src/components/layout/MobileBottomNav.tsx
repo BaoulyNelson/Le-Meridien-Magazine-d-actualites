@@ -2,7 +2,7 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Bookmark, Grid, Home, Menu, Search } from 'lucide-react';
-import { FR_TEXTS } from '../../i18n/fr';
+import { useEditorial } from '../../context/EditorialContext';
 
 interface MobileBottomNavProps {
   onOpenSearch: () => void;
@@ -14,10 +14,14 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   onOpenMenu,
 }) => {
   const { pathname } = useLocation();
+  const { categories, texts } = useEditorial();
+  const firstCategoryPath = categories[0]?.slug
+    ? `/rubrique/${categories[0].slug}`
+    : '/recherche';
 
   return (
     <nav
-      aria-label="Navigation mobile"
+      aria-label={texts.utility.mobileNav}
       className="lg:hidden fixed bottom-0 inset-x-0 z-40 h-14 bg-[#FAF8F4]/95 dark:bg-[#0D1014]/95 backdrop-blur border-t border-[#E2DDD3] dark:border-[#262C36] grid grid-cols-5 text-[11px]"
     >
       <Link
@@ -27,10 +31,10 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
         }`}
       >
         <Home className="w-4 h-4" />
-        <span>{FR_TEXTS.nav.home}</span>
+        <span>{texts.nav.home}</span>
       </Link>
       <Link
-        to="/rubrique/politique"
+        to={firstCategoryPath}
         className={`flex flex-col items-center justify-center gap-0.5 ${
           pathname.startsWith('/rubrique')
             ? 'text-[#B91C1C] font-semibold'
@@ -38,7 +42,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
         }`}
       >
         <Grid className="w-4 h-4" />
-        <span>{FR_TEXTS.nav.sections}</span>
+        <span>{texts.nav.sections}</span>
       </Link>
       <button
         type="button"
@@ -46,7 +50,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
         className="flex flex-col items-center justify-center gap-0.5 text-[#57534E] dark:text-[#9CA3AF]"
       >
         <Search className="w-4 h-4" />
-        <span>{FR_TEXTS.nav.search}</span>
+        <span>{texts.nav.search}</span>
       </button>
       <Link
         to="/compte?tab=favoris"
@@ -57,7 +61,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
         }`}
       >
         <Bookmark className="w-4 h-4" />
-        <span>{FR_TEXTS.nav.favorites}</span>
+        <span>{texts.nav.favorites}</span>
       </Link>
       <button
         type="button"
@@ -65,7 +69,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
         className="flex flex-col items-center justify-center gap-0.5 text-[#57534E] dark:text-[#9CA3AF]"
       >
         <Menu className="w-4 h-4" />
-        <span>{FR_TEXTS.nav.menu}</span>
+        <span>{texts.nav.menu}</span>
       </button>
     </nav>
   );

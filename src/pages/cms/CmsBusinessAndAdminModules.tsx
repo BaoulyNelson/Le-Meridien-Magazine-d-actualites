@@ -15,8 +15,9 @@ import { ApiError } from '../../api/client';
 import { PasswordInput } from '../../components/common/PasswordInput';
 import { PasswordStrengthMeter } from '../../components/common/PasswordStrengthMeter';
 import { useEditorial } from '../../context/EditorialContext';
-import { FR_TEXTS, ROLE_PERMISSIONS } from '../../i18n/fr';
-import { AdvertiserCampaign, JobApplicationStatus, UserRoleId } from '../../types/editorial';
+import { ROLE_PERMISSIONS } from '../../i18n/fr';
+import { LANGUAGE_OPTIONS } from '../../i18n/translations';
+import { AdvertiserCampaign, JobApplicationStatus, SupportedLanguage, UserRoleId } from '../../types/editorial';
 import { formatFrenchDate, formatNumberFr } from '../../utils/formatters';
 import { evaluatePassword } from '../../utils/passwordStrength';
 
@@ -25,6 +26,7 @@ export const CmsAdsModule: React.FC = () => {
   const {
     ads,
     cmsAdInquiries,
+    language,
     toggleAdStatus,
     createAdCampaign,
     markAdInquiryReviewed,
@@ -153,9 +155,9 @@ export const CmsAdsModule: React.FC = () => {
                   <td className="p-3 tabular-nums text-[#57534E]">
                     {ad.startDate} → {ad.endDate}
                   </td>
-                  <td className="p-3 text-right tabular-nums">{formatNumberFr(ad.impressions)}</td>
-                  <td className="p-3 text-right tabular-nums">{formatNumberFr(ad.clicks)}</td>
-                  <td className="p-3 text-right tabular-nums">{formatNumberFr(ad.budgetEur)} €</td>
+                  <td className="p-3 text-right tabular-nums">{formatNumberFr(ad.impressions, language)}</td>
+                  <td className="p-3 text-right tabular-nums">{formatNumberFr(ad.clicks, language)}</td>
+                  <td className="p-3 text-right tabular-nums">{formatNumberFr(ad.budgetEur, language)} €</td>
                   <td className="p-3 text-right">
                     <button
                       type="button"
@@ -186,7 +188,7 @@ export const CmsAdsModule: React.FC = () => {
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-bold text-sm">{inq.company}</span>
                     <span className="text-[#102A43] dark:text-sky-300">{inq.email}</span>
-                    <span className="text-[#57534E]">· {formatFrenchDate(inq.createdAt, true)}</span>
+                    <span className="text-[#57534E]">· {formatFrenchDate(inq.createdAt, true, language)}</span>
                   </div>
                   {inq.message && <p className="text-[#57534E] dark:text-[#D1D5DB]">{inq.message}</p>}
                 </div>
@@ -212,7 +214,7 @@ export const CmsAdsModule: React.FC = () => {
 
 /* 15. ABONNEMENTS ET LECTEURS (Données serveur) */
 export const CmsSubscriptionsModule: React.FC = () => {
-  const { plans, cmsSubscriptions, cmsAnalytics } = useEditorial();
+  const { plans, cmsSubscriptions, cmsAnalytics, language } = useEditorial();
 
   const activeCount =
     cmsAnalytics?.kpis.activeSubscribers ??
@@ -240,19 +242,19 @@ export const CmsSubscriptionsModule: React.FC = () => {
         <div className="p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36]">
           <p className="text-[#57534E]">Abonnés actifs</p>
           <p className="font-editorial text-3xl font-bold mt-1 tabular-nums">
-            {formatNumberFr(activeCount)}
+            {formatNumberFr(activeCount, language)}
           </p>
         </div>
         <div className="p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36]">
           <p className="text-[#57534E]">Revenu mensuel estimé</p>
           <p className="font-editorial text-3xl font-bold mt-1 tabular-nums">
-            {formatNumberFr(Math.round(estimatedMrr))} €
+            {formatNumberFr(Math.round(estimatedMrr), language)} €
           </p>
         </div>
         <div className="p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36]">
           <p className="text-[#57534E]">Inscrits newsletters confirmés</p>
           <p className="font-editorial text-3xl font-bold mt-1 tabular-nums">
-            {formatNumberFr(cmsAnalytics?.kpis.confirmedNewsletterSubscribers ?? 0)}
+            {formatNumberFr(cmsAnalytics?.kpis.confirmedNewsletterSubscribers ?? 0, language)}
           </p>
         </div>
       </div>
@@ -302,7 +304,7 @@ export const CmsSubscriptionsModule: React.FC = () => {
                     </span>
                   </td>
                   <td className="p-3 text-right tabular-nums">
-                    {formatFrenchDate(sub.startedAt, false)}
+                    {formatFrenchDate(sub.startedAt, false, language)}
                   </td>
                 </tr>
               ))
@@ -316,7 +318,7 @@ export const CmsSubscriptionsModule: React.FC = () => {
 
 /* 16. STATISTIQUES COMPLÈTES (API /cms/analytics/) */
 export const CmsAnalyticsModule: React.FC = () => {
-  const { publishedArticles, categories, cmsAnalytics } = useEditorial();
+  const { publishedArticles, categories, cmsAnalytics, language } = useEditorial();
 
   const categoryPerf = useMemo(() => {
     if (cmsAnalytics?.byCategory && cmsAnalytics.byCategory.length > 0) {
@@ -368,13 +370,13 @@ export const CmsAnalyticsModule: React.FC = () => {
         <div className="p-4 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36]">
           <p className="text-[#57534E]">Vues cumulées</p>
           <p className="font-editorial text-3xl font-bold mt-1 tabular-nums">
-            {formatNumberFr(cmsAnalytics?.kpis.totalViews ?? 0)}
+            {formatNumberFr(cmsAnalytics?.kpis.totalViews ?? 0, language)}
           </p>
         </div>
         <div className="p-4 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36]">
           <p className="text-[#57534E]">Articles publiés</p>
           <p className="font-editorial text-3xl font-bold mt-1 tabular-nums">
-            {formatNumberFr(cmsAnalytics?.kpis.publishedArticles ?? publishedArticles.length)}
+            {formatNumberFr(cmsAnalytics?.kpis.publishedArticles ?? publishedArticles.length, language)}
           </p>
         </div>
         <div className="p-4 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36]">
@@ -386,7 +388,7 @@ export const CmsAnalyticsModule: React.FC = () => {
         <div className="p-4 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36]">
           <p className="text-[#57534E]">Comptes enregistrés</p>
           <p className="font-editorial text-3xl font-bold mt-1 tabular-nums">
-            {formatNumberFr(cmsAnalytics?.kpis.registeredUsers ?? 0)}
+            {formatNumberFr(cmsAnalytics?.kpis.registeredUsers ?? 0, language)}
           </p>
         </div>
       </div>
@@ -436,7 +438,7 @@ export const CmsAnalyticsModule: React.FC = () => {
           {topArticles.map((art) => (
             <div key={art.id} className="py-2.5 flex justify-between gap-4">
               <span className="font-medium">{art.title}</span>
-              <span className="tabular-nums font-bold shrink-0">{formatNumberFr(art.views)} vues</span>
+              <span className="tabular-nums font-bold shrink-0">{formatNumberFr(art.views, language)} vues</span>
             </div>
           ))}
         </div>
@@ -453,13 +455,14 @@ export const CmsUsersRolesModule: React.FC = () => {
     cmsJobApplications,
     authUser,
     permissions,
+    texts,
     createCmsUser,
     updateCmsUserRole,
     createJobOpening,
     toggleJobOpening,
     updateJobApplicationStatus,
   } = useEditorial();
-  const roles = Object.keys(FR_TEXTS.roles) as UserRoleId[];
+  const roles = Object.keys(texts.roles) as UserRoleId[];
   const assignableRoles = useMemo(
     () =>
       authUser?.role === 'administrateur'
@@ -479,7 +482,7 @@ export const CmsUsersRolesModule: React.FC = () => {
   const [createResetCounter, setCreateResetCounter] = useState(0);
 
   const [jobTitle, setJobTitle] = useState('');
-  const [jobLocation, setJobLocation] = useState('Paris');
+  const [jobLocation, setJobLocation] = useState('');
   const [jobTeam, setJobTeam] = useState('Rédaction');
   const [jobContract, setJobContract] = useState('CDI');
   const [jobDesc, setJobDesc] = useState('');
@@ -576,7 +579,7 @@ export const CmsUsersRolesModule: React.FC = () => {
                   required
                   value={newEmail}
                   onChange={(e) => setNewEmail(e.target.value)}
-                  placeholder="prenom.nom@lemeridien.fr"
+                  placeholder="prenom.nom@exemple.org"
                   className="w-full px-3 py-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent text-sm"
                 />
               </label>
@@ -590,7 +593,7 @@ export const CmsUsersRolesModule: React.FC = () => {
               >
                 {assignableRoles.map((r) => (
                   <option key={r} value={r}>
-                    {FR_TEXTS.roles[r]}
+                    {texts.roles[r]}
                   </option>
                 ))}
               </select>
@@ -693,7 +696,7 @@ export const CmsUsersRolesModule: React.FC = () => {
                         >
                           {roles.map((r) => (
                             <option key={r} value={r}>
-                              {FR_TEXTS.roles[r]}
+                              {texts.roles[r]}
                             </option>
                           ))}
                         </select>
@@ -768,7 +771,7 @@ export const CmsUsersRolesModule: React.FC = () => {
                 const p = ROLE_PERMISSIONS[r];
                 return (
                   <tr key={r}>
-                    <td className="p-3 font-semibold">{FR_TEXTS.roles[r]}</td>
+                    <td className="p-3 font-semibold">{texts.roles[r]}</td>
                     <td className="p-3">{p.canWrite ? 'Oui' : '—'}</td>
                     <td className="p-3">{p.canReview ? 'Oui' : '—'}</td>
                     <td className="p-3">{p.canPublish ? 'Oui' : '—'}</td>
@@ -815,7 +818,7 @@ export const CmsUsersRolesModule: React.FC = () => {
                 required
                 value={jobLocation}
                 onChange={(e) => setJobLocation(e.target.value)}
-                placeholder="Localisation"
+                placeholder="Ville / Télétravail"
                 className="px-3 py-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
               />
               <input
@@ -919,7 +922,7 @@ export const CmsUsersRolesModule: React.FC = () => {
 
 /* 18. JOURNAL D'ACTIVITÉ */
 export const CmsLogsModule: React.FC = () => {
-  const { activityLogs } = useEditorial();
+  const { activityLogs, texts, language } = useEditorial();
   return (
     <div className="space-y-6">
       <h1 className="font-editorial text-3xl font-bold">Journal d’activité éditoriale</h1>
@@ -928,7 +931,7 @@ export const CmsLogsModule: React.FC = () => {
           <div key={log.id} className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <span className="font-bold">{log.actorName}</span>{' '}
-              <span className="text-[#57534E]">({FR_TEXTS.roles[log.actorRole]})</span> —{' '}
+              <span className="text-[#57534E]">({texts.roles[log.actorRole]})</span> —{' '}
               <span>{log.action}</span> : <span className="font-medium">{log.target}</span>
               {log.ipAddress && (
                 <span className="ml-2 text-[11px] text-[#57534E] tabular-nums">
@@ -937,7 +940,7 @@ export const CmsLogsModule: React.FC = () => {
               )}
             </div>
             <span className="text-[#57534E] tabular-nums shrink-0">
-              {formatFrenchDate(log.timestamp, true)}
+              {formatFrenchDate(log.timestamp, true, language)}
             </span>
           </div>
         ))}
@@ -946,76 +949,473 @@ export const CmsLogsModule: React.FC = () => {
   );
 };
 
-/* 19. PARAMÈTRES DU SITE */
+/* 19. CONFIGURATION COMPLÈTE DE LA PLATEFORME */
 export const CmsSettingsModule: React.FC = () => {
-  const { settings, updateSettings } = useEditorial();
+  const { settings, media, texts, updateSettings, pushToast } = useEditorial();
   const [form, setForm] = useState(settings);
+  const [saving, setSaving] = useState(false);
+  const [showLogoPicker, setShowLogoPicker] = useState(false);
 
   useEffect(() => {
     setForm(settings);
   }, [settings]);
 
-  const handleSave = (e: React.FormEvent) => {
-    e.preventDefault();
-    void updateSettings(form);
+  const toggleSupportedLang = (code: SupportedLanguage) => {
+    setForm((prev) => {
+      const exists = prev.supportedLanguages.includes(code);
+      if (exists && prev.supportedLanguages.length <= 1) {
+        pushToast('Au moins une langue doit rester active sur la plateforme.', 'warning');
+        return prev;
+      }
+      const nextSupported = exists
+        ? prev.supportedLanguages.filter((l) => l !== code)
+        : [...prev.supportedLanguages, code];
+      const nextDefault = nextSupported.includes(prev.defaultLanguage as SupportedLanguage)
+        ? prev.defaultLanguage
+        : nextSupported[0];
+      return {
+        ...prev,
+        supportedLanguages: nextSupported,
+        defaultLanguage: nextDefault,
+      };
+    });
   };
 
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.magazineName.trim()) {
+      pushToast('Le nom de la publication est requis.', 'warning');
+      return;
+    }
+    setSaving(true);
+    try {
+      await updateSettings({
+        ...form,
+        magazineName: form.magazineName.trim(),
+        supportedLanguages: form.supportedLanguages.includes(form.defaultLanguage as SupportedLanguage)
+          ? form.supportedLanguages
+          : [form.defaultLanguage as SupportedLanguage, ...form.supportedLanguages],
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const imageAssets = media.filter((m) => m.type === 'image' && m.url);
+
   return (
-    <div className="space-y-6 max-w-2xl">
-      <h1 className="font-editorial text-3xl font-bold">Paramètres généraux du journal</h1>
-
-      <form onSubmit={handleSave} className="p-6 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-4 text-xs">
-        <label className="block">
-          <span className="text-[#57534E] block mb-1">Nom du magazine</span>
-          <input
-            type="text"
-            value={form.magazineName}
-            onChange={(e) => setForm({ ...form, magazineName: e.target.value })}
-            className="w-full p-2.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent text-sm"
-          />
-        </label>
-        <label className="block">
-          <span className="text-[#57534E] block mb-1">Slogan éditorial</span>
-          <input
-            type="text"
-            value={form.slogan}
-            onChange={(e) => setForm({ ...form, slogan: e.target.value })}
-            className="w-full p-2.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent text-sm"
-          />
-        </label>
-        <label className="block">
-          <span className="text-[#57534E] block mb-1">Méta-description SEO globale</span>
-          <textarea
-            rows={2}
-            value={form.seoGlobalDescription}
-            onChange={(e) => setForm({ ...form, seoGlobalDescription: e.target.value })}
-            className="w-full p-2.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent text-sm"
-          />
-        </label>
-        <div className="grid grid-cols-2 gap-4">
-          <label className="block">
-            <span className="text-[#57534E] block mb-1">Météo bandeau</span>
-            <input
-              type="text"
-              value={form.weatherDisplay}
-              onChange={(e) => setForm({ ...form, weatherDisplay: e.target.value })}
-              className="w-full p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
-            />
-          </label>
-          <label className="block">
-            <span className="text-[#57534E] block mb-1">Taux de change bandeau</span>
-            <input
-              type="text"
-              value={form.exchangeDisplay}
-              onChange={(e) => setForm({ ...form, exchangeDisplay: e.target.value })}
-              className="w-full p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
-            />
-          </label>
+    <div className="space-y-6 max-w-4xl">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-editorial text-3xl font-bold">{texts.cms.modules.settings}</h1>
+          <p className="text-sm text-[#57534E] dark:text-[#9CA3AF] mt-1">
+            Personnalisez librement le nom du média, son identité visuelle, les langues proposées, le bandeau supérieur, les mentions légales et le SEO.
+          </p>
         </div>
+      </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-[#E2DDD3] dark:border-[#262C36]">
-          <button type="submit" className="px-5 py-2.5 bg-[#102A43] text-white font-semibold">
-            Enregistrer les paramètres
+      <form onSubmit={handleSave} className="space-y-6 text-xs">
+        {/* 1. Identité & Marque */}
+        <section className="p-6 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-4">
+          <div className="pb-2 border-b border-[#E2DDD3] dark:border-[#262C36]">
+            <h2 className="font-editorial text-xl font-bold">1. Identité &amp; Marque éditoriale</h2>
+            <p className="text-[#57534E] dark:text-[#9CA3AF]">
+              Ces informations remplacent le titre, la ligne éditoriale et l’identité visuelle partout sur le site public et dans l’en-tête.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <label className="block">
+              <span className="text-[#57534E] dark:text-[#9CA3AF] block mb-1 font-medium">
+                Nom de la publication
+              </span>
+              <input
+                type="text"
+                required
+                value={form.magazineName}
+                onChange={(e) => setForm({ ...form, magazineName: e.target.value })}
+                placeholder="Ex. La Tribune Libre, Global Press..."
+                className="w-full p-2.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent text-sm font-semibold"
+              />
+            </label>
+            <label className="block">
+              <span className="text-[#57534E] dark:text-[#9CA3AF] block mb-1 font-medium">
+                Libellé d’édition
+              </span>
+              <input
+                type="text"
+                value={form.editionLabel}
+                onChange={(e) => setForm({ ...form, editionLabel: e.target.value })}
+                placeholder="Ex. Édition numérique internationale"
+                className="w-full p-2.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent text-sm"
+              />
+            </label>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <label className="block">
+              <span className="text-[#57534E] dark:text-[#9CA3AF] block mb-1 font-medium">
+                Slogan éditorial
+              </span>
+              <input
+                type="text"
+                value={form.slogan}
+                onChange={(e) => setForm({ ...form, slogan: e.target.value })}
+                className="w-full p-2.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent text-sm"
+              />
+            </label>
+            <label className="block">
+              <span className="text-[#57534E] dark:text-[#9CA3AF] block mb-1 font-medium">
+                Zone / couverture géographique
+              </span>
+              <input
+                type="text"
+                value={form.regionCoverage}
+                onChange={(e) => setForm({ ...form, regionCoverage: e.target.value })}
+                placeholder="Ex. Couverture internationale, Édition régionale..."
+                className="w-full p-2.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent text-sm"
+              />
+            </label>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[#57534E] dark:text-[#9CA3AF] font-medium">Logo (URL ou médiathèque)</span>
+                {imageAssets.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowLogoPicker((v) => !v)}
+                    className="underline text-[#102A43] dark:text-sky-300 font-semibold"
+                  >
+                    {showLogoPicker ? 'Fermer la médiathèque' : 'Choisir dans la médiathèque'}
+                  </button>
+                )}
+              </div>
+              <div className="flex gap-2 items-center">
+                <input
+                  type="text"
+                  value={form.logoUrl}
+                  onChange={(e) => setForm({ ...form, logoUrl: e.target.value })}
+                  placeholder="https://... ou /media/..."
+                  className="flex-1 p-2.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent text-sm"
+                />
+                {form.logoUrl && /^(https?:\/\/|\/)/i.test(form.logoUrl) && (
+                  <img
+                    src={form.logoUrl}
+                    alt="Aperçu logo"
+                    className="h-10 w-10 object-contain border border-[#D6CEBE] dark:border-[#2C333F] p-1 bg-[#FAF8F4] dark:bg-[#0D1014]"
+                  />
+                )}
+              </div>
+              {showLogoPicker && imageAssets.length > 0 && (
+                <div className="grid grid-cols-4 gap-2 max-h-36 overflow-y-auto p-2 border border-[#E2DDD3] dark:border-[#262C36] bg-[#FAF8F4] dark:bg-[#0D1014]">
+                  {imageAssets.map((img) => (
+                    <button
+                      key={img.id}
+                      type="button"
+                      onClick={() => {
+                        setForm({ ...form, logoUrl: img.url });
+                        setShowLogoPicker(false);
+                      }}
+                      className="border border-[#D6CEBE] hover:border-[#102A43] p-1 text-left"
+                    >
+                      <img src={img.url} alt={img.title} className="w-full h-12 object-cover" />
+                      <span className="block truncate text-[10px] mt-0.5">{img.title}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <label className="block">
+              <span className="text-[#57534E] dark:text-[#9CA3AF] block mb-1 font-medium">
+                Favicon (URL)
+              </span>
+              <input
+                type="text"
+                value={form.faviconUrl}
+                onChange={(e) => setForm({ ...form, faviconUrl: e.target.value })}
+                placeholder="https://... ou /media/..."
+                className="w-full p-2.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent text-sm"
+              />
+            </label>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <label className="block">
+              <span className="text-[#57534E] dark:text-[#9CA3AF] block mb-1 font-medium">
+                Couleur principale (hex)
+              </span>
+              <div className="flex items-center gap-2">
+                <input
+                  type="color"
+                  value={/^#[0-9a-fA-F]{6}$/.test(form.primaryColor) ? form.primaryColor : '#102A43'}
+                  onChange={(e) => setForm({ ...form, primaryColor: e.target.value })}
+                  className="h-10 w-12 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent cursor-pointer"
+                />
+                <input
+                  type="text"
+                  value={form.primaryColor}
+                  onChange={(e) => setForm({ ...form, primaryColor: e.target.value })}
+                  className="flex-1 p-2.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent font-mono"
+                />
+              </div>
+            </label>
+            <label className="block">
+              <span className="text-[#57534E] dark:text-[#9CA3AF] block mb-1 font-medium">
+                Couleur d’accentuation (hex)
+              </span>
+              <div className="flex items-center gap-2">
+                <input
+                  type="color"
+                  value={/^#[0-9a-fA-F]{6}$/.test(form.accentColor) ? form.accentColor : '#B91C1C'}
+                  onChange={(e) => setForm({ ...form, accentColor: e.target.value })}
+                  className="h-10 w-12 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent cursor-pointer"
+                />
+                <input
+                  type="text"
+                  value={form.accentColor}
+                  onChange={(e) => setForm({ ...form, accentColor: e.target.value })}
+                  className="flex-1 p-2.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent font-mono"
+                />
+              </div>
+            </label>
+          </div>
+        </section>
+
+        {/* 2. Langues & Bandeau supérieur */}
+        <section className="p-6 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-4">
+          <div className="pb-2 border-b border-[#E2DDD3] dark:border-[#262C36]">
+            <h2 className="font-editorial text-xl font-bold">2. Langues &amp; Bandeau supérieur</h2>
+            <p className="text-[#57534E] dark:text-[#9CA3AF]">
+              Contrôlez les langues proposées aux lecteurs et décidez si le bandeau d’informations pratiques (météo / indicateurs) doit apparaître en haut du site.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <label className="block">
+              <span className="text-[#57534E] dark:text-[#9CA3AF] block mb-1 font-medium">
+                Langue par défaut
+              </span>
+              <select
+                value={form.defaultLanguage}
+                onChange={(e) => {
+                  const nextLang = e.target.value as SupportedLanguage;
+                  setForm((prev) => ({
+                    ...prev,
+                    defaultLanguage: nextLang,
+                    supportedLanguages: prev.supportedLanguages.includes(nextLang)
+                      ? prev.supportedLanguages
+                      : [...prev.supportedLanguages, nextLang],
+                  }));
+                }}
+                className="w-full p-2.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent text-sm"
+              >
+                {LANGUAGE_OPTIONS.map((opt) => (
+                  <option key={opt.code} value={opt.code}>
+                    {opt.label} ({opt.short})
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <div>
+              <span className="text-[#57534E] dark:text-[#9CA3AF] block mb-2 font-medium">
+                Langues activées dans le sélecteur
+              </span>
+              <div className="flex flex-wrap gap-3">
+                {LANGUAGE_OPTIONS.map((opt) => {
+                  const active = form.supportedLanguages.includes(opt.code);
+                  return (
+                    <label
+                      key={opt.code}
+                      className={`inline-flex items-center gap-2 px-3 py-2 border cursor-pointer ${
+                        active
+                          ? 'border-[#102A43] bg-[#EFECE5] dark:bg-[#1B2028]'
+                          : 'border-[#D6CEBE] dark:border-[#2C333F]'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={active}
+                        onChange={() => toggleSupportedLang(opt.code)}
+                      />
+                      <span className="font-semibold">{opt.label}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          <label className="flex items-start gap-2.5 cursor-pointer pt-2">
+            <input
+              type="checkbox"
+              checked={form.showUtilityTicker}
+              onChange={(e) => setForm({ ...form, showUtilityTicker: e.target.checked })}
+              className="mt-0.5"
+            />
+            <span>
+              <strong>Afficher le bandeau météo / indicateurs en haut du site</strong> (désactivé par défaut afin que la plateforme reste neutre vis-à-vis de tout pays).
+            </span>
+          </label>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <label className="block">
+              <span className="text-[#57534E] dark:text-[#9CA3AF] block mb-1">
+                Indicateur météo libre (affiché si activé)
+              </span>
+              <input
+                type="text"
+                value={form.weatherDisplay}
+                onChange={(e) => setForm({ ...form, weatherDisplay: e.target.value })}
+                placeholder="Ex. 22 °C · Dakar / Montréal / Bruxelles"
+                className="w-full p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+              />
+            </label>
+            <label className="block">
+              <span className="text-[#57534E] dark:text-[#9CA3AF] block mb-1">
+                Indicateur financier ou de change libre (affiché si activé)
+              </span>
+              <input
+                type="text"
+                value={form.exchangeDisplay}
+                onChange={(e) => setForm({ ...form, exchangeDisplay: e.target.value })}
+                placeholder="Ex. EUR/USD 1,09 · BRVM +0,5 %"
+                className="w-full p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+              />
+            </label>
+          </div>
+        </section>
+
+        {/* 3. Contact & Mentions légales */}
+        <section className="p-6 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-4">
+          <div className="pb-2 border-b border-[#E2DDD3] dark:border-[#262C36]">
+            <h2 className="font-editorial text-xl font-bold">3. Contact &amp; Mentions légales</h2>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <label className="block">
+              <span className="text-[#57534E] dark:text-[#9CA3AF] block mb-1 font-medium">
+                Courriel de contact général
+              </span>
+              <input
+                type="email"
+                value={form.contactEmail}
+                onChange={(e) => setForm({ ...form, contactEmail: e.target.value })}
+                placeholder="redaction@exemple.org"
+                className="w-full p-2.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent text-sm"
+              />
+            </label>
+            <label className="block">
+              <span className="text-[#57534E] dark:text-[#9CA3AF] block mb-1 font-medium">
+                Société éditrice / Directeur de publication
+              </span>
+              <input
+                type="text"
+                value={form.legalPublisher}
+                onChange={(e) => setForm({ ...form, legalPublisher: e.target.value })}
+                className="w-full p-2.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent text-sm"
+              />
+            </label>
+          </div>
+          <label className="block">
+            <span className="text-[#57534E] dark:text-[#9CA3AF] block mb-1 font-medium">
+              Adresse légale de l’éditeur
+            </span>
+            <input
+              type="text"
+              value={form.legalAddress}
+              onChange={(e) => setForm({ ...form, legalAddress: e.target.value })}
+              className="w-full p-2.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent text-sm"
+            />
+          </label>
+          <label className="block">
+            <span className="text-[#57534E] dark:text-[#9CA3AF] block mb-1 font-medium">
+              Note de bas de page / mention éditoriale
+            </span>
+            <input
+              type="text"
+              value={form.demoDisclaimer}
+              onChange={(e) => setForm({ ...form, demoDisclaimer: e.target.value })}
+              className="w-full p-2.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent text-sm"
+            />
+          </label>
+        </section>
+
+        {/* 4. SEO, Cookies & Réseaux sociaux */}
+        <section className="p-6 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-4">
+          <div className="pb-2 border-b border-[#E2DDD3] dark:border-[#262C36]">
+            <h2 className="font-editorial text-xl font-bold">4. SEO, Cookies &amp; Réseaux sociaux</h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <label className="md:col-span-2 block">
+              <span className="text-[#57534E] dark:text-[#9CA3AF] block mb-1 font-medium">
+                Titre SEO global
+              </span>
+              <input
+                type="text"
+                value={form.seoGlobalTitle}
+                onChange={(e) => setForm({ ...form, seoGlobalTitle: e.target.value })}
+                className="w-full p-2.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent text-sm"
+              />
+            </label>
+            <label className="block">
+              <span className="text-[#57534E] dark:text-[#9CA3AF] block mb-1 font-medium">
+                Version politique cookies
+              </span>
+              <input
+                type="text"
+                value={form.cookiesPolicyVersion}
+                onChange={(e) => setForm({ ...form, cookiesPolicyVersion: e.target.value })}
+                className="w-full p-2.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent text-sm"
+              />
+            </label>
+          </div>
+
+          <label className="block">
+            <span className="text-[#57534E] dark:text-[#9CA3AF] block mb-1 font-medium">
+              Méta-description SEO globale
+            </span>
+            <textarea
+              rows={2}
+              value={form.seoGlobalDescription}
+              onChange={(e) => setForm({ ...form, seoGlobalDescription: e.target.value })}
+              className="w-full p-2.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent text-sm"
+            />
+          </label>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {(['x', 'facebook', 'linkedin', 'instagram', 'youtube'] as const).map((net) => (
+              <label key={net} className="block">
+                <span className="text-[#57534E] dark:text-[#9CA3AF] block mb-1 uppercase font-semibold">
+                  {net}
+                </span>
+                <input
+                  type="url"
+                  value={form.socialLinks[net] || ''}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      socialLinks: { ...form.socialLinks, [net]: e.target.value },
+                    })
+                  }
+                  placeholder={`https://${net}.com/...`}
+                  className="w-full p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+                />
+              </label>
+            ))}
+          </div>
+        </section>
+
+        <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
+          <button
+            type="submit"
+            disabled={saving}
+            className="px-6 py-3 bg-[#102A43] text-white font-semibold hover:bg-[#163A5F] disabled:opacity-60"
+          >
+            {saving ? 'Enregistrement...' : 'Enregistrer la configuration'}
           </button>
         </div>
       </form>

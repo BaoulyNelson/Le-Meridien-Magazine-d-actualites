@@ -3,24 +3,23 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Pause, Play, Volume2, X } from 'lucide-react';
 import { useEditorial } from '../../context/EditorialContext';
-import { FR_TEXTS } from '../../i18n/fr';
 import { formatDurationSeconds } from '../../utils/formatters';
 
 export const CookieConsentBar: React.FC = () => {
-  const { cookieConsent, setCookieConsent } = useEditorial();
+  const { cookieConsent, setCookieConsent, texts } = useEditorial();
   if (cookieConsent !== 'pending') return null;
 
   return (
     <div
       role="region"
-      aria-label={FR_TEXTS.cookies.title}
+      aria-label={texts.cookies.title}
       className="fixed bottom-16 lg:bottom-4 left-4 right-4 md:left-6 md:right-auto md:max-w-md z-40 bg-white dark:bg-[#151921] border border-[#D6CEBE] dark:border-[#2C333F] p-4 shadow-md"
     >
-      <h4 className="font-editorial font-semibold text-sm mb-1">{FR_TEXTS.cookies.title}</h4>
+      <h4 className="font-editorial font-semibold text-sm mb-1">{texts.cookies.title}</h4>
       <p className="text-xs text-[#57534E] dark:text-[#9CA3AF] leading-relaxed mb-3">
-        {FR_TEXTS.cookies.description}{' '}
+        {texts.cookies.description}{' '}
         <Link to="/cookies" className="underline">
-          En savoir plus
+          {texts.home.readMore}
         </Link>
       </p>
       <div className="flex flex-wrap gap-2">
@@ -29,14 +28,14 @@ export const CookieConsentBar: React.FC = () => {
           onClick={() => setCookieConsent('all')}
           className="px-3 py-1.5 text-xs font-semibold bg-[#102A43] text-white hover:bg-[#163A5F]"
         >
-          {FR_TEXTS.cookies.acceptAll}
+          {texts.cookies.acceptAll}
         </button>
         <button
           type="button"
           onClick={() => setCookieConsent('essential')}
           className="px-3 py-1.5 text-xs font-medium border border-[#D6CEBE] dark:border-[#2C333F] hover:bg-[#EFECE5] dark:hover:bg-[#1B2028]"
         >
-          {FR_TEXTS.cookies.essentialOnly}
+          {texts.cookies.essentialOnly}
         </button>
       </div>
     </div>
@@ -44,7 +43,7 @@ export const CookieConsentBar: React.FC = () => {
 };
 
 export const FloatingPodcastPlayer: React.FC = () => {
-  const { activePodcast, setActivePodcast } = useEditorial();
+  const { activePodcast, setActivePodcast, texts } = useEditorial();
   const audioRef = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   const [elapsed, setElapsed] = useState(0);
@@ -120,7 +119,7 @@ export const FloatingPodcastPlayer: React.FC = () => {
             audioRef.current?.pause();
             setActivePodcast(null);
           }}
-          aria-label="Fermer le lecteur audio"
+          aria-label={texts.utility.closeAudioPlayer}
           className="p-1 text-white/70 hover:text-white"
         >
           <X className="w-4 h-4" />
@@ -128,15 +127,13 @@ export const FloatingPodcastPlayer: React.FC = () => {
       </div>
 
       {!hasAudioSource || audioUnavailable ? (
-        <p className="mt-3 text-xs text-white/80">
-          Source audio non disponible pour cet épisode.
-        </p>
+        <p className="mt-3 text-xs text-white/80">{texts.utility.audioUnavailable}</p>
       ) : (
         <div className="mt-3 flex items-center gap-3">
           <button
             type="button"
             onClick={togglePlay}
-            aria-label={playing ? 'Mettre en pause' : 'Lire'}
+            aria-label={playing ? texts.utility.pause : texts.utility.play}
             className="w-8 h-8 flex items-center justify-center bg-white text-[#102A43] shrink-0"
           >
             {playing ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}

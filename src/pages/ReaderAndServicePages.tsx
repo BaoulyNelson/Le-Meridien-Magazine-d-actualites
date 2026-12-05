@@ -24,9 +24,9 @@ import { SeoHead } from '../components/common/SeoHead';
 import { ArticleCard } from '../components/editorial/ArticleCard';
 import { useEditorial } from '../context/EditorialContext';
 import { submitAdInquiryApi } from '../hooks/useEditorialApi';
-import { FR_TEXTS } from '../i18n/fr';
+import { translateCategoryName } from '../i18n/translations';
 import { GoogleMergeChallenge } from '../types/editorial';
-import { formatFrenchDate, formatNumberFr } from '../utils/formatters';
+import { formatFrenchDate, formatNumberFr, slugifyFrench } from '../utils/formatters';
 import { evaluatePassword } from '../utils/passwordStrength';
 
 export const NewsletterPage: React.FC = () => {
@@ -39,6 +39,9 @@ export const NewsletterPage: React.FC = () => {
     confirmNewsletterToken,
     unsubscribeNewsletterToken,
     pushToast,
+    settings,
+    texts,
+    language,
   } = useEditorial();
 
   const [email, setEmail] = useState(reader.email || '');
@@ -104,7 +107,7 @@ export const NewsletterPage: React.FC = () => {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email.includes('@') || !email.includes('.')) {
-      pushToast(FR_TEXTS.home.newsletterInvalid, 'warning');
+      pushToast(texts.home.newsletterInvalid, 'warning');
       return;
     }
     setSubmitting(true);
@@ -118,14 +121,14 @@ export const NewsletterPage: React.FC = () => {
   return (
     <main className="max-w-[1000px] mx-auto px-4 md:px-6 pt-8 space-y-8">
       <SeoHead
-        title={`Newsletters — ${FR_TEXTS.brand.name}`}
-        description="Choisissez vos lettres d'information thématiques et leur fréquence de réception."
+        title={`${texts.utility.newsletter} — ${settings.magazineName}`}
+        description={texts.services.newsletterDesc}
       />
       <header className="pb-6 border-b-2 border-[#141413] dark:border-[#FAF8F4]">
-        <span className="text-xs uppercase tracking-widest text-[#57534E]">Rendez-vous éditoriaux</span>
-        <h1 className="font-editorial text-4xl font-bold mt-1">Nos lettres d’information</h1>
+        <span className="text-xs uppercase tracking-widest text-[#57534E]">{texts.services.newsletterBadge}</span>
+        <h1 className="font-editorial text-4xl font-bold mt-1">{texts.services.newsletterHeading}</h1>
         <p className="font-prose text-lg text-[#57534E] dark:text-[#9CA3AF] mt-2">
-          Sélectionnez les éditions que vous souhaitez recevoir par courriel avec validation double opt-in.
+          {texts.services.newsletterDesc}
         </p>
       </header>
 
@@ -155,7 +158,9 @@ export const NewsletterPage: React.FC = () => {
               <div>
                 <div className="text-xs text-[#57534E] dark:text-[#9CA3AF] flex justify-between">
                   <span>{topic.frequency}</span>
-                  <span className="tabular-nums">{formatNumberFr(topic.subscriberCount)} inscrits</span>
+                  <span className="tabular-nums">
+                    {formatNumberFr(topic.subscriberCount, language)} {texts.services.newsletterSubscribersSuffix}
+                  </span>
                 </div>
                 <h2 className="font-editorial text-2xl font-bold mt-2">{topic.name}</h2>
                 <p className="text-sm text-[#57534E] dark:text-[#9CA3AF] mt-2">{topic.description}</p>
@@ -169,7 +174,7 @@ export const NewsletterPage: React.FC = () => {
                     : 'border-[#D6CEBE] dark:border-[#2C333F] hover:border-[#102A43]'
                 }`}
               >
-                {active ? 'Sélectionnée ✓' : 'Choisir cette newsletter'}
+                {active ? texts.services.newsletterSelected : texts.services.newsletterSelect}
               </button>
             </div>
           );
@@ -185,7 +190,7 @@ export const NewsletterPage: React.FC = () => {
           type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          placeholder={FR_TEXTS.home.newsletterPlaceholder}
+          placeholder={texts.home.newsletterPlaceholder}
           className="flex-1 px-4 py-2.5 text-sm bg-white dark:bg-[#0D1014] border border-[#D6CEBE] dark:border-[#2C333F]"
         />
         <button
@@ -193,7 +198,7 @@ export const NewsletterPage: React.FC = () => {
           disabled={submitting}
           className="px-6 py-2.5 text-xs font-semibold bg-[#102A43] text-white hover:bg-[#163A5F] disabled:opacity-60 whitespace-nowrap"
         >
-          {submitting ? 'Enregistrement...' : 'Valider mon inscription'}
+          {submitting ? texts.services.newsletterSaving : texts.services.newsletterSubmit}
         </button>
       </form>
     </main>
@@ -201,7 +206,7 @@ export const NewsletterPage: React.FC = () => {
 };
 
 export const SubscriptionPage: React.FC = () => {
-  const { reader, plans, subscribePlan } = useEditorial();
+  const { reader, plans, subscribePlan, settings, texts } = useEditorial();
   const [billing, setBilling] = useState<'monthly' | 'annual'>('monthly');
   const [submittingId, setSubmittingId] = useState<string | null>(null);
 
@@ -217,18 +222,18 @@ export const SubscriptionPage: React.FC = () => {
   return (
     <main className="max-w-[1150px] mx-auto px-4 md:px-6 pt-8 space-y-12">
       <SeoHead
-        title={`Abonnement — ${FR_TEXTS.brand.name}`}
-        description="Soutenez le journalisme indépendant du Méridien et accédez à tous nos articles et archives."
+        title={`${texts.services.subPageTitle} — ${settings.magazineName}`}
+        description={`${texts.services.subBadge} — ${settings.magazineName}.`}
       />
       <header className="text-center max-w-2xl mx-auto space-y-4">
         <span className="text-xs uppercase tracking-[0.2em] text-[#B91C1C] font-semibold">
-          Soutenir l’indépendance éditoriale
+          {texts.services.subBadge}
         </span>
         <h1 className="font-editorial text-4xl md:text-5xl font-bold">
-          Choisissez votre formule d’abonnement
+          {texts.services.subHeading}
         </h1>
         <p className="font-prose text-lg text-[#57534E] dark:text-[#9CA3AF]">
-          Sans engagement. Résiliable en un clic depuis votre espace lecteur.
+          {texts.services.subSubtitle}
         </p>
 
         <div className="inline-flex border border-[#D6CEBE] dark:border-[#2C333F] p-1 bg-white dark:bg-[#151921]">
@@ -239,7 +244,7 @@ export const SubscriptionPage: React.FC = () => {
               billing === 'monthly' ? 'bg-[#102A43] text-white' : ''
             }`}
           >
-            Facturation mensuelle
+            {texts.services.subMonthly}
           </button>
           <button
             type="button"
@@ -248,25 +253,25 @@ export const SubscriptionPage: React.FC = () => {
               billing === 'annual' ? 'bg-[#102A43] text-white' : ''
             }`}
           >
-            Facturation annuelle (2 mois offerts)
+            {texts.services.subAnnual}
           </button>
         </div>
       </header>
 
       {!reader.isLoggedIn && (
         <div className="max-w-2xl mx-auto p-4 bg-[#EFECE5] dark:bg-[#151921] border border-[#D6CEBE] dark:border-[#2C333F] text-xs flex flex-col sm:flex-row items-center justify-between gap-3">
-          <span>Connectez-vous ou créez un compte lecteur pour activer votre abonnement.</span>
+          <span>{texts.services.subLoginPrompt}</span>
           <Link
             to="/compte?next=/abonnement"
             className="px-4 py-2 bg-[#102A43] text-white font-semibold shrink-0"
           >
-            Me connecter / M’inscrire
+            {texts.services.subLoginCta}
           </Link>
         </div>
       )}
 
       {plans.length === 0 ? (
-        <p className="text-center text-sm text-[#57534E]">Chargement des formules d’abonnement...</p>
+        <p className="text-center text-sm text-[#57534E]">{texts.services.subLoading}</p>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {plans.map((plan) => {
@@ -288,7 +293,7 @@ export const SubscriptionPage: React.FC = () => {
                   <div className="mt-5 pb-5 border-b border-[#E2DDD3] dark:border-[#262C36]">
                     <span className="font-editorial text-4xl font-bold tabular-nums">{price} €</span>
                     <span className="text-xs text-[#57534E]">
-                      {billing === 'monthly' ? ' / mois' : ' / an'}
+                      {billing === 'monthly' ? texts.services.subPerMonth : texts.services.subPerYear}
                     </span>
                   </div>
                   <ul className="mt-5 space-y-2.5 text-sm">
@@ -312,10 +317,10 @@ export const SubscriptionPage: React.FC = () => {
                   }`}
                 >
                   {isBusy
-                    ? 'Traitement...'
+                    ? texts.services.subBusy
                     : isCurrent
-                      ? 'Abonnement actif (Résilier)'
-                      : 'Activer cette formule'}
+                      ? texts.services.subActiveCancel
+                      : texts.services.subActivate}
                 </button>
               </div>
             );
@@ -325,18 +330,18 @@ export const SubscriptionPage: React.FC = () => {
 
       {/* FAQ Abonnement */}
       <section className="max-w-3xl mx-auto pt-8 border-t border-[#E2DDD3] dark:border-[#262C36] space-y-4">
-        <h2 className="font-editorial text-2xl font-bold">Questions fréquentes</h2>
+        <h2 className="font-editorial text-2xl font-bold">{texts.services.subFaqTitle}</h2>
         <div className="space-y-4 text-sm">
           <div>
-            <h3 className="font-semibold">Puis-je lire mes articles favoris sans connexion Internet ?</h3>
+            <h3 className="font-semibold">{texts.services.subFaqQ1}</h3>
             <p className="text-[#57534E] dark:text-[#9CA3AF] mt-1">
-              Oui. En installant l’application web (PWA), vos articles enregistrés en favoris restent disponibles hors-ligne via le cache sécurisé du Service Worker.
+              {texts.services.subFaqA1}
             </p>
           </div>
           <div>
-            <h3 className="font-semibold">Comment fonctionne le contrôle d’accès aux articles réservés ?</h3>
+            <h3 className="font-semibold">{texts.services.subFaqQ2}</h3>
             <p className="text-[#57534E] dark:text-[#9CA3AF] mt-1">
-              L’accès intégral est vérifié côté serveur selon votre abonnement actif ou vos accréditations rédactionnelles.
+              {texts.services.subFaqA2}
             </p>
           </div>
         </div>
@@ -346,7 +351,7 @@ export const SubscriptionPage: React.FC = () => {
 };
 
 export const AdvertisingPage: React.FC = () => {
-  const { pushToast } = useEditorial();
+  const { pushToast, settings, texts } = useEditorial();
   const [company, setCompany] = useState('');
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
@@ -356,7 +361,7 @@ export const AdvertisingPage: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (company.trim().length < 2 || !email.includes('@')) {
-      pushToast('Veuillez renseigner le nom de l’organisme et un courriel valide.', 'warning');
+      pushToast(texts.services.adsValidation, 'warning');
       return;
     }
     setSubmitting(true);
@@ -374,9 +379,7 @@ export const AdvertisingPage: React.FC = () => {
       setWebsite('');
     } catch (err) {
       pushToast(
-        err instanceof ApiError
-          ? err.message
-          : 'Impossible d’enregistrer votre demande pour le moment.',
+        err instanceof ApiError ? err.message : texts.services.adsError,
         'warning'
       );
     } finally {
@@ -387,32 +390,32 @@ export const AdvertisingPage: React.FC = () => {
   return (
     <main className="max-w-[1000px] mx-auto px-4 md:px-6 pt-8 space-y-8">
       <SeoHead
-        title={`Publicité & Annonceurs — ${FR_TEXTS.brand.name}`}
-        description="Annoncez dans un environnement éditorial exigeant, mesuré et respectueux des lecteurs."
+        title={`${texts.services.adsPageTitle} — ${settings.magazineName}`}
+        description={texts.services.adsSubtitle}
       />
       <header className="pb-6 border-b-2 border-[#141413] dark:border-[#FAF8F4]">
-        <span className="text-xs uppercase tracking-widest text-[#57534E]">Régie intégrée</span>
-        <h1 className="font-editorial text-4xl font-bold mt-1">Communiquer auprès de nos lecteurs</h1>
+        <span className="text-xs uppercase tracking-widest text-[#57534E]">{texts.services.adsBadge}</span>
+        <h1 className="font-editorial text-4xl font-bold mt-1">{texts.services.adsHeading}</h1>
         <p className="font-prose text-lg text-[#57534E] dark:text-[#9CA3AF] mt-2">
-          Des emplacements sobres, sans pistage publicitaire invasif, clairement identifiés « Publicité ».
+          {texts.services.adsSubtitle}
         </p>
       </header>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div className="p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36]">
-          <p className="text-xs uppercase tracking-widest text-[#57534E]">Audience mensuelle</p>
+          <p className="text-xs uppercase tracking-widest text-[#57534E]">{texts.services.adsStat1Label}</p>
           <p className="font-editorial text-3xl font-bold mt-1 tabular-nums">1,45 M</p>
-          <p className="text-xs text-[#57534E] mt-1">lecteurs uniques francophones</p>
+          <p className="text-xs text-[#57534E] mt-1">{texts.services.adsStat1Sub}</p>
         </div>
         <div className="p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36]">
-          <p className="text-xs uppercase tracking-widest text-[#57534E]">Temps de lecture moyen</p>
+          <p className="text-xs uppercase tracking-widest text-[#57534E]">{texts.services.adsStat2Label}</p>
           <p className="font-editorial text-3xl font-bold mt-1 tabular-nums">4 min 38</p>
-          <p className="text-xs text-[#57534E] mt-1">engagement fort sur les dossiers</p>
+          <p className="text-xs text-[#57534E] mt-1">{texts.services.adsStat2Sub}</p>
         </div>
         <div className="p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36]">
-          <p className="text-xs uppercase tracking-widest text-[#57534E]">Taux d’ouverture Matinale</p>
+          <p className="text-xs uppercase tracking-widest text-[#57534E]">{texts.services.adsStat3Label}</p>
           <p className="font-editorial text-3xl font-bold mt-1 tabular-nums">54,2 %</p>
-          <p className="text-xs text-[#57534E] mt-1">sur nos abonnés quotidiens</p>
+          <p className="text-xs text-[#57534E] mt-1">{texts.services.adsStat3Sub}</p>
         </div>
       </div>
 
@@ -420,7 +423,7 @@ export const AdvertisingPage: React.FC = () => {
         onSubmit={handleSubmit}
         className="p-6 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-4 max-w-xl"
       >
-        <h2 className="font-editorial text-2xl font-bold">Demander le kit média 2026</h2>
+        <h2 className="font-editorial text-2xl font-bold">{texts.services.adsFormTitle}</h2>
         <input
           type="text"
           name="website"
@@ -436,7 +439,7 @@ export const AdvertisingPage: React.FC = () => {
           required
           value={company}
           onChange={(e) => setCompany(e.target.value)}
-          placeholder="Entreprise ou institution"
+          placeholder={texts.services.adsCompanyPlaceholder}
           className="w-full px-3.5 py-2.5 text-sm border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
         />
         <input
@@ -444,14 +447,14 @@ export const AdvertisingPage: React.FC = () => {
           required
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          placeholder="Courriel professionnel"
+          placeholder={texts.services.adsEmailPlaceholder}
           className="w-full px-3.5 py-2.5 text-sm border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
         />
         <textarea
           rows={3}
           value={message}
           onChange={(e) => setMessage(e.target.value)}
-          placeholder="Précisions sur votre campagne ou formats souhaités (optionnel)"
+          placeholder={texts.services.adsMessagePlaceholder}
           className="w-full px-3.5 py-2.5 text-sm border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
         />
         <button
@@ -459,7 +462,7 @@ export const AdvertisingPage: React.FC = () => {
           disabled={submitting}
           className="px-5 py-2.5 text-xs font-semibold bg-[#102A43] text-white disabled:opacity-60"
         >
-          {submitting ? 'Transmission...' : 'Recevoir les tarifs'}
+          {submitting ? texts.institutional.contactSending : texts.services.adsSubmit}
         </button>
       </form>
     </main>
@@ -515,6 +518,9 @@ export const AccountPage: React.FC = () => {
     toggleNewsletterTopic,
     subscribePlan,
     pushToast,
+    settings,
+    texts,
+    language,
   } = useEditorial();
 
   const [authMode, setAuthMode] = useState<'login' | 'register' | 'forgot' | 'reset'>(
@@ -563,13 +569,16 @@ export const AccountPage: React.FC = () => {
   const registerPwdEval = evaluatePassword(passwordInput, {
     email: emailInput,
     fullName: fullNameInput,
+    language,
   });
   const resetPwdEval = evaluatePassword(passwordInput, {
     email: emailInput,
+    language,
   });
   const accountPwdEval = evaluatePassword(newAccountPassword, {
     email: reader.email,
     fullName: reader.name,
+    language,
   });
 
   const canSubmitRegister =
@@ -995,7 +1004,8 @@ export const AccountPage: React.FC = () => {
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = url;
-      anchor.download = `le-meridien-donnees-rgpd-${new Date().toISOString().slice(0, 10)}.json`;
+      const brandPrefix = slugifyFrench(settings.magazineName) || 'plateforme';
+      anchor.download = `${brandPrefix}-donnees-rgpd-${new Date().toISOString().slice(0, 10)}.json`;
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
@@ -1026,18 +1036,18 @@ export const AccountPage: React.FC = () => {
 
   return (
     <main className="max-w-[1150px] mx-auto px-4 md:px-6 pt-8 space-y-8">
-      <SeoHead title={`Mon compte — ${FR_TEXTS.brand.name}`} description="Espace lecteur personnel." />
+      <SeoHead title={`${texts.utility.myAccount} — ${settings.magazineName}`} description={texts.services.accountSpaceLabel} />
 
       <header className="pb-4 border-b-2 border-[#141413] dark:border-[#FAF8F4] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <span className="text-xs uppercase tracking-widest text-[#57534E]">Espace personnel</span>
+          <span className="text-xs uppercase tracking-widest text-[#57534E]">{texts.services.accountSpaceLabel}</span>
           <h1 className="font-editorial text-3xl md:text-4xl font-bold mt-1">
-            {reader.isLoggedIn ? reader.name : 'Connexion & Inscription'}
+            {reader.isLoggedIn ? reader.name : texts.services.accountGuestHeading}
           </h1>
           {authUser && (
             <p className="text-xs text-[#57534E] dark:text-[#9CA3AF] mt-1">
-              Rôle : <strong>{FR_TEXTS.roles[authUser.role]}</strong> ·{' '}
-              {authUser.emailVerified ? 'Courriel vérifié' : 'Courriel non vérifié'}
+              {texts.services.accountRoleLabel} <strong>{texts.roles[authUser.role]}</strong> ·{' '}
+              {authUser.emailVerified ? texts.services.accountEmailVerified : texts.services.accountEmailUnverified}
             </p>
           )}
         </div>
@@ -1047,7 +1057,7 @@ export const AccountPage: React.FC = () => {
               to="/redaction"
               className="px-4 py-2 text-xs font-semibold bg-[#102A43] text-white hover:bg-[#163A5F]"
             >
-              Ouvrir l’espace rédaction
+              {texts.utility.openNewsroom}
             </Link>
           )}
           {reader.isLoggedIn && (
@@ -1056,7 +1066,7 @@ export const AccountPage: React.FC = () => {
               onClick={() => void logoutReader()}
               className="px-4 py-2 text-xs font-semibold border border-[#D6CEBE] dark:border-[#2C333F]"
             >
-              Se déconnecter
+              {texts.services.accountSignOut}
             </button>
           )}
         </div>
@@ -1087,21 +1097,20 @@ export const AccountPage: React.FC = () => {
           <section className="max-w-lg mx-auto p-6 md:p-8 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-5">
             <div className="space-y-2 border-b border-[#E2DDD3] dark:border-[#262C36] pb-4">
               <span className="text-xs uppercase tracking-widest text-[#B91C1C] font-semibold">
-                Vérification de sécurité requise
+                {texts.services.accountMergeSecurityBadge}
               </span>
               <h2 className="font-editorial text-2xl font-bold">
-                Confirmer l’association avec Google
+                {texts.services.accountMergeTitle}
               </h2>
               <p className="text-xs text-[#57534E] dark:text-[#9CA3AF] leading-relaxed">
-                {mergeChallenge.message ||
-                  `Un compte existe déjà pour ${mergeChallenge.email}. Par sécurité, confirmez votre identité avant de lier votre compte Google.`}
+                {mergeChallenge.message || mergeChallenge.email}
               </p>
             </div>
 
             <form onSubmit={handleConfirmMergePassword} className="space-y-3 text-sm">
               <label className="block">
                 <span className="text-xs text-[#57534E] dark:text-[#9CA3AF] block mb-1">
-                  Option 1 : Saisissez le mot de passe actuel de {mergeChallenge.email}
+                  {texts.services.accountMergeOption1} {mergeChallenge.email}
                 </span>
                 <PasswordInput
                   required
@@ -1117,13 +1126,13 @@ export const AccountPage: React.FC = () => {
                 disabled={busyMerge || !mergePasswordInput}
                 className="w-full min-h-[44px] px-5 py-2.5 text-xs font-semibold bg-[#102A43] text-white hover:bg-[#163A5F] disabled:opacity-50"
               >
-                {busyMerge ? 'Vérification...' : 'Confirmer et associer avec mon mot de passe'}
+                {busyMerge ? texts.services.accountGoogleVerifying : texts.services.accountMergeConfirmBtn}
               </button>
             </form>
 
             <div className="pt-4 border-t border-[#E2DDD3] dark:border-[#262C36] space-y-3 text-xs">
               <p className="font-semibold text-[#141413] dark:text-[#FAF8F4]">
-                Option 2 : Recevoir un lien à usage unique par courriel (valable 15 minutes)
+                {texts.services.accountMergeOption2}
               </p>
               <button
                 type="button"
@@ -1131,7 +1140,7 @@ export const AccountPage: React.FC = () => {
                 onClick={() => void handleSendMergeEmail()}
                 className="w-full min-h-[44px] px-4 py-2 font-semibold border border-[#102A43] dark:border-[#FAF8F4] hover:bg-[#102A43] hover:text-white dark:hover:bg-[#FAF8F4] dark:hover:text-[#141413] disabled:opacity-50"
               >
-                Envoyer le lien de confirmation à {mergeChallenge.email}
+                {texts.services.accountMergeSendLink} {mergeChallenge.email}
               </button>
 
               {mergeEmailSentMessage && (
@@ -1145,7 +1154,7 @@ export const AccountPage: React.FC = () => {
                   type="text"
                   value={mergeEmailTokenInput}
                   onChange={(e) => setMergeEmailTokenInput(e.target.value)}
-                  placeholder="Ou coller le jeton reçu par courriel..."
+                  placeholder={texts.services.accountMergeTokenPlaceholder}
                   className="flex-1 px-3 py-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
                 />
                 <button
@@ -1153,7 +1162,7 @@ export const AccountPage: React.FC = () => {
                   disabled={busyMerge || !mergeEmailTokenInput.trim()}
                   className="px-4 py-2 bg-[#102A43] text-white font-semibold disabled:opacity-50"
                 >
-                  Valider
+                  {texts.services.accountMergeValidateBtn}
                 </button>
               </form>
             </div>
@@ -1168,7 +1177,7 @@ export const AccountPage: React.FC = () => {
               }}
               className="text-xs underline text-[#57534E] dark:text-[#9CA3AF]"
             >
-              Annuler et revenir à l’écran de connexion
+              {texts.services.accountMergeCancel}
             </button>
           </section>
         ) : (
@@ -1184,7 +1193,7 @@ export const AccountPage: React.FC = () => {
                 authMode === 'login' ? 'bg-[#102A43] text-white border-[#102A43]' : 'border-[#D6CEBE] dark:border-[#2C333F]'
               }`}
             >
-              Connexion
+              {texts.services.accountTabLogin}
             </button>
             <button
               type="button"
@@ -1196,7 +1205,7 @@ export const AccountPage: React.FC = () => {
                 authMode === 'register' ? 'bg-[#102A43] text-white border-[#102A43]' : 'border-[#D6CEBE] dark:border-[#2C333F]'
               }`}
             >
-              Créer un compte
+              {texts.services.accountTabRegister}
             </button>
             <button
               type="button"
@@ -1210,28 +1219,28 @@ export const AccountPage: React.FC = () => {
                   : 'border-[#D6CEBE] dark:border-[#2C333F]'
               }`}
             >
-              Mot de passe oublié
+              {texts.services.accountTabForgot}
             </button>
           </div>
 
           {authMode === 'login' && (
             <div className="space-y-4">
-              <h2 className="font-editorial text-2xl font-bold">Accéder à votre compte</h2>
+              <h2 className="font-editorial text-2xl font-bold">{texts.services.accountLoginTitle}</h2>
               <GoogleSignInButton
                 onClick={() => void launchGoogleOAuth('login')}
                 loading={busyGoogle}
                 disabled={busyAuth}
               />
-              <div className="relative flex items-center py-1" role="separator" aria-label="ou">
+              <div className="relative flex items-center py-1" role="separator" aria-label={texts.utility.or}>
                 <div className="flex-grow border-t border-[#E2DDD3] dark:border-[#262C36]" />
                 <span className="shrink-0 mx-3 text-xs uppercase tracking-widest text-[#57534E] dark:text-[#9CA3AF]">
-                  ou
+                  {texts.utility.or}
                 </span>
                 <div className="flex-grow border-t border-[#E2DDD3] dark:border-[#262C36]" />
               </div>
               <form onSubmit={handleLogin} className="space-y-4 text-sm">
                 <label className="block">
-                  <span className="text-xs text-[#57534E] dark:text-[#9CA3AF] block mb-1">Courriel</span>
+                  <span className="text-xs text-[#57534E] dark:text-[#9CA3AF] block mb-1">{texts.services.accountEmailLabel}</span>
                   <input
                     type="email"
                     required
@@ -1242,7 +1251,7 @@ export const AccountPage: React.FC = () => {
                   />
                 </label>
                 <label className="block">
-                  <span className="text-xs text-[#57534E] dark:text-[#9CA3AF] block mb-1">Mot de passe</span>
+                  <span className="text-xs text-[#57534E] dark:text-[#9CA3AF] block mb-1">{texts.services.accountPasswordLabel}</span>
                   <PasswordInput
                     required
                     autoComplete="current-password"
@@ -1257,7 +1266,7 @@ export const AccountPage: React.FC = () => {
                   disabled={busyAuth || busyGoogle}
                   className="w-full min-h-[44px] px-5 py-2.5 text-xs font-semibold bg-[#102A43] text-white hover:bg-[#163A5F] disabled:opacity-60"
                 >
-                  {busyAuth ? 'Connexion en cours...' : 'Se connecter'}
+                  {busyAuth ? texts.services.accountSigningIn : texts.services.accountSignInSubmit}
                 </button>
               </form>
             </div>
@@ -1265,22 +1274,22 @@ export const AccountPage: React.FC = () => {
 
           {authMode === 'register' && (
             <div className="space-y-4">
-              <h2 className="font-editorial text-2xl font-bold">Créer un compte lecteur</h2>
+              <h2 className="font-editorial text-2xl font-bold">{texts.services.accountRegisterTitle}</h2>
               <GoogleSignInButton
                 onClick={() => void launchGoogleOAuth('login')}
                 loading={busyGoogle}
                 disabled={busyAuth}
               />
-              <div className="relative flex items-center py-1" role="separator" aria-label="ou">
+              <div className="relative flex items-center py-1" role="separator" aria-label={texts.utility.or}>
                 <div className="flex-grow border-t border-[#E2DDD3] dark:border-[#262C36]" />
                 <span className="shrink-0 mx-3 text-xs uppercase tracking-widest text-[#57534E] dark:text-[#9CA3AF]">
-                  ou
+                  {texts.utility.or}
                 </span>
                 <div className="flex-grow border-t border-[#E2DDD3] dark:border-[#262C36]" />
               </div>
               <form onSubmit={handleRegister} className="space-y-4 text-sm">
               <label className="block">
-                <span className="text-xs text-[#57534E] dark:text-[#9CA3AF] block mb-1">Nom complet</span>
+                <span className="text-xs text-[#57534E] dark:text-[#9CA3AF] block mb-1">{texts.services.accountFullNameLabel}</span>
                 <input
                   type="text"
                   required
@@ -1290,7 +1299,7 @@ export const AccountPage: React.FC = () => {
                 />
               </label>
               <label className="block">
-                <span className="text-xs text-[#57534E] dark:text-[#9CA3AF] block mb-1">Courriel</span>
+                <span className="text-xs text-[#57534E] dark:text-[#9CA3AF] block mb-1">{texts.services.accountEmailLabel}</span>
                 <input
                   type="email"
                   required
@@ -1303,7 +1312,7 @@ export const AccountPage: React.FC = () => {
               <div>
                 <label className="block">
                   <span className="text-xs text-[#57534E] dark:text-[#9CA3AF] block mb-1">
-                    Mot de passe (8 caractères minimum)
+                    {texts.services.accountPasswordMinLabel}
                   </span>
                   <PasswordInput
                     required
@@ -1324,7 +1333,7 @@ export const AccountPage: React.FC = () => {
               </div>
               <label className="block">
                 <span className="text-xs text-[#57534E] dark:text-[#9CA3AF] block mb-1">
-                  Confirmer le mot de passe
+                  {texts.services.accountConfirmPasswordLabel}
                 </span>
                 <PasswordInput
                   required
@@ -1338,7 +1347,7 @@ export const AccountPage: React.FC = () => {
               </label>
               {confirmPasswordInput && passwordInput !== confirmPasswordInput && (
                 <p className="text-xs text-[#B91C1C] dark:text-red-400">
-                  La confirmation ne correspond pas au mot de passe saisi.
+                  {texts.services.accountPwdMismatch}
                 </p>
               )}
               <button
@@ -1347,11 +1356,11 @@ export const AccountPage: React.FC = () => {
                 aria-describedby={!canSubmitRegister ? 'register-submit-help' : undefined}
                 className="w-full px-5 py-2.5 text-xs font-semibold bg-[#102A43] text-white hover:bg-[#163A5F] disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {busyAuth ? 'Création du compte...' : 'Créer mon compte'}
+                {busyAuth ? texts.services.accountCreating : texts.services.accountCreateSubmit}
               </button>
               {!canSubmitRegister && (
                 <p id="register-submit-help" className="text-[11px] text-[#57534E] dark:text-[#9CA3AF]">
-                  Complétez votre nom, votre courriel, tous les critères de robustesse et la confirmation identique pour activer l’inscription.
+                  {texts.services.accountRegisterHelp}
                 </p>
               )}
               </form>
@@ -1362,17 +1371,17 @@ export const AccountPage: React.FC = () => {
             <form onSubmit={handleRequestReset} className="space-y-4 text-sm">
               <h2 className="font-editorial text-2xl font-bold flex items-center gap-2">
                 <KeyRound className="w-5 h-5" />
-                <span>Réinitialiser le mot de passe</span>
+                <span>{texts.services.accountForgotTitle}</span>
               </h2>
               <p className="text-xs text-[#57534E]">
-                Saisissez votre adresse courriel pour recevoir un lien et un jeton de réinitialisation.
+                {texts.services.accountForgotDesc}
               </p>
               <input
                 type="email"
                 required
                 value={emailInput}
                 onChange={(e) => setEmailInput(e.target.value)}
-                placeholder="votre.adresse@courriel.fr"
+                placeholder={texts.home.newsletterPlaceholder}
                 className="w-full px-3 py-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
               />
               <div className="flex gap-2">
@@ -1381,14 +1390,14 @@ export const AccountPage: React.FC = () => {
                   disabled={busyAuth}
                   className="flex-1 px-4 py-2.5 text-xs font-semibold bg-[#102A43] text-white disabled:opacity-60"
                 >
-                  Envoyer le jeton
+                  {texts.services.accountForgotSubmit}
                 </button>
                 <button
                   type="button"
                   onClick={() => setAuthMode('reset')}
                   className="px-4 py-2.5 text-xs border border-[#D6CEBE] dark:border-[#2C333F]"
                 >
-                  J’ai déjà un jeton
+                  {texts.services.accountAlreadyHasToken}
                 </button>
               </div>
             </form>
@@ -1396,10 +1405,10 @@ export const AccountPage: React.FC = () => {
 
           {authMode === 'reset' && (
             <form onSubmit={handleConfirmReset} className="space-y-4 text-sm">
-              <h2 className="font-editorial text-2xl font-bold">Nouveau mot de passe</h2>
+              <h2 className="font-editorial text-2xl font-bold">{texts.services.accountResetTitle}</h2>
               <label className="block">
                 <span className="text-xs text-[#57534E] dark:text-[#9CA3AF] block mb-1">
-                  Jeton de réinitialisation
+                  {texts.services.accountResetTokenLabel}
                 </span>
                 <input
                   type="text"
@@ -1412,7 +1421,7 @@ export const AccountPage: React.FC = () => {
               <div>
                 <label className="block">
                   <span className="text-xs text-[#57534E] dark:text-[#9CA3AF] block mb-1">
-                    Nouveau mot de passe (8 caractères minimum)
+                    {texts.services.accountResetNewPwdLabel}
                   </span>
                   <PasswordInput
                     required
@@ -1436,11 +1445,11 @@ export const AccountPage: React.FC = () => {
                 aria-describedby={!canSubmitReset ? 'reset-submit-help' : undefined}
                 className="w-full px-5 py-2.5 text-xs font-semibold bg-[#102A43] text-white disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                Valider le nouveau mot de passe
+                {texts.services.accountResetSubmit}
               </button>
               {!canSubmitReset && (
                 <p id="reset-submit-help" className="text-[11px] text-[#57534E] dark:text-[#9CA3AF]">
-                  Saisissez le jeton reçu et un mot de passe respectant tous les critères ci-dessus.
+                  {texts.services.accountResetHelp}
                 </p>
               )}
             </form>
@@ -1451,11 +1460,11 @@ export const AccountPage: React.FC = () => {
         <>
           <div className="flex flex-wrap gap-2 border-b border-[#E2DDD3] dark:border-[#262C36] pb-3 text-xs font-semibold">
             {[
-              { id: 'profil', label: 'Profil & RGPD', icon: User },
-              { id: 'favoris', label: `Favoris (${favoriteArticles.length})`, icon: Bookmark },
-              { id: 'historique', label: 'Historique de lecture', icon: Clock },
-              { id: 'preferences', label: 'Centres d’intérêt & Newsletters', icon: Mail },
-              { id: 'abonnement', label: 'Mon abonnement', icon: Shield },
+              { id: 'profil', label: texts.services.accountTabProfile, icon: User },
+              { id: 'favoris', label: `${texts.services.accountTabFavorites} (${favoriteArticles.length})`, icon: Bookmark },
+              { id: 'historique', label: texts.services.accountTabHistory, icon: Clock },
+              { id: 'preferences', label: texts.services.accountTabPreferences, icon: Mail },
+              { id: 'abonnement', label: texts.services.accountTabSubscription, icon: Shield },
             ].map((item) => {
               const Icon = item.icon;
               return (
@@ -1484,7 +1493,7 @@ export const AccountPage: React.FC = () => {
                   className="p-6 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-4"
                 >
                   <div className="flex items-center justify-between gap-4">
-                    <h2 className="font-editorial text-2xl font-bold">Informations du profil</h2>
+                    <h2 className="font-editorial text-2xl font-bold">{texts.services.accountProfileInfo}</h2>
                     {authUser?.avatarUrl && (
                       <img
                         src={authUser.avatarUrl}
@@ -1496,7 +1505,7 @@ export const AccountPage: React.FC = () => {
                   </div>
                   <div className="space-y-3 text-sm">
                     <label className="block">
-                      <span className="text-xs text-[#57534E] block mb-1">Nom complet</span>
+                      <span className="text-xs text-[#57534E] block mb-1">{texts.services.accountFullNameLabel}</span>
                       <input
                         type="text"
                         required
@@ -1506,7 +1515,7 @@ export const AccountPage: React.FC = () => {
                       />
                     </label>
                     <label className="block">
-                      <span className="text-xs text-[#57534E] block mb-1">Courriel</span>
+                      <span className="text-xs text-[#57534E] block mb-1">{texts.services.accountEmailLabel}</span>
                       <input
                         type="email"
                         value={reader.email}
@@ -1520,27 +1529,27 @@ export const AccountPage: React.FC = () => {
                         checked={notificationsEnabled}
                         onChange={(e) => setNotificationsEnabled(e.target.checked)}
                       />
-                      <span>Recevoir les alertes éditoriales importantes</span>
+                      <span>{texts.services.accountAlertsOptIn}</span>
                     </label>
                     <button
                       type="submit"
                       className="px-5 py-2.5 text-xs font-semibold bg-[#102A43] text-white"
                     >
-                      Enregistrer mon profil
+                      {texts.services.accountSaveProfile}
                     </button>
                   </div>
 
                   {!reader.emailVerified && (
                     <div className="pt-4 border-t border-[#E2DDD3] dark:border-[#262C36] space-y-2 text-xs">
                       <p className="font-semibold text-[#B91C1C] dark:text-red-400">
-                        Vérification de votre adresse courriel
+                        {texts.services.accountVerifyEmailTitle}
                       </p>
                       <div className="flex gap-2">
                         <input
                           type="text"
                           value={verifyTokenInput}
                           onChange={(e) => setVerifyTokenInput(e.target.value)}
-                          placeholder="Coller votre jeton de vérification..."
+                          placeholder={texts.services.accountVerifyEmailPlaceholder}
                           className="flex-1 px-3 py-1.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
                         />
                         <button
@@ -1548,7 +1557,7 @@ export const AccountPage: React.FC = () => {
                           onClick={handleVerifyEmailManual}
                           className="px-3 py-1.5 bg-[#102A43] text-white font-semibold"
                         >
-                          Vérifier
+                          {texts.services.accountVerifyEmailBtn}
                         </button>
                       </div>
                     </div>
@@ -1559,16 +1568,16 @@ export const AccountPage: React.FC = () => {
                 <section className="p-6 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-4">
                   <h2 className="font-editorial text-2xl font-bold flex items-center gap-2">
                     <Link2 className="w-5 h-5" />
-                    <span>Méthodes de connexion</span>
+                    <span>{texts.services.accountConnMethodsTitle}</span>
                   </h2>
 
                   <div className="p-3.5 border border-[#E2DDD3] dark:border-[#262C36] flex items-center justify-between gap-3 text-xs">
                     <div>
-                      <p className="font-semibold">Mot de passe Le Méridien</p>
+                      <p className="font-semibold">{texts.services.accountPasswordLabel} — {settings.magazineName}</p>
                       <p className="text-[#57534E] dark:text-[#9CA3AF]">
                         {authUser?.hasPassword
-                          ? 'Activé sur votre compte'
-                          : 'Non défini (connexion via Google uniquement)'}
+                          ? texts.services.accountPwdMethodActive
+                          : texts.services.accountPwdMethodAbsent}
                       </p>
                     </div>
                     <span
@@ -1578,24 +1587,24 @@ export const AccountPage: React.FC = () => {
                           : 'bg-amber-100 text-amber-900 dark:bg-amber-950/50 dark:text-amber-300'
                       }`}
                     >
-                      {authUser?.hasPassword ? 'Actif' : 'Absent'}
+                      {authUser?.hasPassword ? texts.services.accountStatusActive : texts.services.accountStatusAbsent}
                     </span>
                   </div>
 
                   <div className="p-4 border border-[#E2DDD3] dark:border-[#262C36] space-y-3 text-xs">
                     <div className="flex items-start justify-between gap-3">
                       <div>
-                        <p className="font-semibold text-sm">Compte Google</p>
+                        <p className="font-semibold text-sm">{texts.services.accountGoogleTitle}</p>
                         {googleSocialAccount ? (
                           <div className="text-[#57534E] dark:text-[#9CA3AF] space-y-0.5 mt-1">
-                            <p>Associé à : {googleSocialAccount.emailAtProvider}</p>
+                            <p>{texts.services.accountGoogleLinkedTo} {googleSocialAccount.emailAtProvider}</p>
                             {googleSocialAccount.linkedAt && (
-                              <p>Lié le {formatFrenchDate(googleSocialAccount.linkedAt, true)}</p>
+                              <p>{texts.services.accountGoogleLinkedOn} {formatFrenchDate(googleSocialAccount.linkedAt, true, language)}</p>
                             )}
                           </div>
                         ) : (
                           <p className="text-[#57534E] dark:text-[#9CA3AF] mt-0.5">
-                            Aucun compte Google associé pour le moment.
+                            {texts.services.accountGoogleNone}
                           </p>
                         )}
                       </div>
@@ -1606,7 +1615,7 @@ export const AccountPage: React.FC = () => {
                             : 'border border-[#D6CEBE] dark:border-[#2C333F] text-[#57534E]'
                         }`}
                       >
-                        {googleSocialAccount ? 'Lié' : 'Non lié'}
+                        {googleSocialAccount ? texts.services.accountGoogleLinked : texts.services.accountGoogleNotLinked}
                       </span>
                     </div>
 
@@ -1619,30 +1628,30 @@ export const AccountPage: React.FC = () => {
                           className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 font-semibold border border-[#B91C1C] text-[#B91C1C] hover:bg-[#B91C1C] hover:text-white disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           <Unlink className="w-4 h-4" />
-                          <span>{busyUnlink ? 'Dissociation...' : 'Dissocier mon compte Google'}</span>
+                          <span>{busyUnlink ? texts.services.accountGoogleUnlinking : texts.services.accountGoogleUnlink}</span>
                         </button>
                         {!authUser?.hasPassword && (
                           <p className="text-[11px] text-[#57534E] dark:text-[#9CA3AF]">
-                            Définissez d’abord un mot de passe ci-contre avant de dissocier Google afin de conserver l’accès à votre compte.
+                            {texts.services.accountGoogleNeedPwdBeforeUnlink}
                           </p>
                         )}
                       </div>
                     ) : authUser && authUser.role !== 'lecteur' && !authUser.allowGoogleLogin ? (
                       <p className="text-[11px] text-[#57534E] dark:text-[#9CA3AF]">
-                        La connexion Google n’est pas activée pour ce compte rédactionnel. Contactez un administrateur pour l’autoriser.
+                        {texts.services.accountGoogleStaffDisabled}
                       </p>
                     ) : authUser && !authUser.hasRecentReauth ? (
                       authUser.hasPassword ? (
                         <form onSubmit={handleReauthenticate} className="space-y-2.5 pt-2 border-t border-[#E2DDD3] dark:border-[#262C36]">
                           <p className="text-[11px] text-[#57534E] dark:text-[#9CA3AF]">
-                            Par sécurité, confirmez votre mot de passe actuel avant de lier un compte Google.
+                            {texts.services.accountGoogleReauthPrompt}
                           </p>
                           <PasswordInput
                             required
                             autoComplete="current-password"
                             value={reauthPasswordInput}
                             onChange={(e) => setReauthPasswordInput(e.target.value)}
-                            placeholder="Votre mot de passe actuel"
+                            placeholder={texts.services.accountGoogleCurrentPwdPlaceholder}
                             resetSignal={tab}
                             inputClassName="w-full px-3 py-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent text-sm"
                           />
@@ -1651,17 +1660,17 @@ export const AccountPage: React.FC = () => {
                             disabled={busyReauth || !reauthPasswordInput}
                             className="min-h-[44px] px-4 py-2 font-semibold bg-[#102A43] text-white disabled:opacity-50"
                           >
-                            {busyReauth ? 'Vérification...' : 'Confirmer mon mot de passe pour lier Google'}
+                            {busyReauth ? texts.services.accountGoogleVerifying : texts.services.accountGoogleConfirmReauth}
                           </button>
                         </form>
                       ) : (
                         <p className="text-[11px] text-[#57534E] dark:text-[#9CA3AF]">
-                          Créez d’abord un mot de passe ci-contre puis reconfirmez-le pour associer Google.
+                          {texts.services.accountGoogleCreatePwdFirst}
                         </p>
                       )
                     ) : (
                       <GoogleSignInButton
-                        label="Lier mon compte Google"
+                        label={texts.utility.linkGoogle}
                         onClick={() => void launchGoogleOAuth('link')}
                         loading={busyGoogle}
                       />
@@ -1676,11 +1685,11 @@ export const AccountPage: React.FC = () => {
                   className="p-6 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-4 text-sm"
                 >
                   <h2 className="font-editorial text-2xl font-bold">
-                    {authUser?.hasPassword ? 'Sécurité & Mot de passe' : 'Créer un mot de passe'}
+                    {authUser?.hasPassword ? texts.services.accountSecurityPwdTitle : texts.services.accountCreatePwdTitle}
                   </h2>
                   {!authUser?.hasPassword && (
                     <p className="text-xs text-[#57534E] dark:text-[#9CA3AF]">
-                      Votre compte utilise uniquement Google pour l’instant. Définissez un mot de passe pour pouvoir aussi vous connecter par courriel.
+                      {texts.services.accountCreatePwdHint}
                     </p>
                   )}
                   {passwordChangeSuccess && (
@@ -1704,7 +1713,7 @@ export const AccountPage: React.FC = () => {
                   {authUser?.hasPassword && (
                     <label className="block">
                       <span className="text-xs text-[#57534E] dark:text-[#9CA3AF] block mb-1">
-                        Mot de passe actuel
+                        {texts.services.accountCurrentPwdLabel}
                       </span>
                       <PasswordInput
                         required
@@ -1720,8 +1729,8 @@ export const AccountPage: React.FC = () => {
                     <label className="block">
                       <span className="text-xs text-[#57534E] dark:text-[#9CA3AF] block mb-1">
                         {authUser?.hasPassword
-                          ? 'Nouveau mot de passe (8 caractères minimum)'
-                          : 'Mot de passe (8 caractères minimum)'}
+                          ? texts.services.accountNewPwdLabel
+                          : texts.services.accountPasswordMinLabel}
                       </span>
                       <PasswordInput
                         required
@@ -1742,7 +1751,7 @@ export const AccountPage: React.FC = () => {
                   </div>
                   <label className="block">
                     <span className="text-xs text-[#57534E] dark:text-[#9CA3AF] block mb-1">
-                      Confirmer le nouveau mot de passe
+                      {texts.services.accountConfirmNewPwdLabel}
                     </span>
                     <PasswordInput
                       required
@@ -1756,7 +1765,7 @@ export const AccountPage: React.FC = () => {
                   </label>
                   {confirmNewAccountPassword && newAccountPassword !== confirmNewAccountPassword && (
                     <p className="text-xs text-[#B91C1C] dark:text-red-400">
-                      La confirmation ne correspond pas au nouveau mot de passe.
+                      {texts.services.accountNewPwdMismatch}
                     </p>
                   )}
                   <button
@@ -1766,24 +1775,24 @@ export const AccountPage: React.FC = () => {
                     className="min-h-[44px] px-5 py-2.5 text-xs font-semibold bg-[#102A43] text-white disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {busyPasswordChange
-                      ? 'Enregistrement...'
+                      ? texts.services.accountSaving
                       : authUser?.hasPassword
-                        ? 'Mettre à jour le mot de passe'
-                        : 'Créer mon mot de passe'}
+                        ? texts.services.accountUpdatePwdBtn
+                        : texts.services.accountCreatePwdBtn}
                   </button>
                   {!canSubmitPasswordChange && (
                     <p id="change-pwd-help" className="text-[11px] text-[#57534E] dark:text-[#9CA3AF]">
                       {authUser?.hasPassword
-                        ? 'Renseignez votre mot de passe actuel, respectez tous les critères de robustesse et confirmez à l’identique.'
-                        : 'Respectez tous les critères de robustesse et confirmez à l’identique.'}
+                        ? texts.services.accountChangePwdHelpWithCurrent
+                        : texts.services.accountChangePwdHelpNew}
                     </p>
                   )}
                 </form>
 
                 <section className="p-6 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-4">
-                  <h2 className="font-editorial text-2xl font-bold">Données personnelles & RGPD</h2>
+                  <h2 className="font-editorial text-2xl font-bold">{texts.services.accountGdprTitle}</h2>
                   <p className="text-xs text-[#57534E] dark:text-[#9CA3AF] leading-relaxed">
-                    Conformément au Règlement général sur la protection des données, vous pouvez exporter l’intégralité de vos informations (profil, favoris, historique, abonnements, comptes sociaux liés, commentaires) ou supprimer définitivement votre compte.
+                    {texts.services.accountGdprDesc}
                   </p>
                   <div className="flex flex-wrap gap-3 pt-2">
                     <button
@@ -1792,7 +1801,7 @@ export const AccountPage: React.FC = () => {
                       className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold border border-[#102A43] dark:border-[#FAF8F4] hover:bg-[#102A43] hover:text-white dark:hover:bg-[#FAF8F4] dark:hover:text-[#141413]"
                     >
                       <Download className="w-3.5 h-3.5" />
-                      <span>Exporter mes données (JSON)</span>
+                      <span>{texts.services.accountGdprExport}</span>
                     </button>
                     <button
                       type="button"
@@ -1800,7 +1809,7 @@ export const AccountPage: React.FC = () => {
                       className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold border border-[#B91C1C] text-[#B91C1C] hover:bg-[#B91C1C] hover:text-white"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
-                      <span>Supprimer mon compte</span>
+                      <span>{texts.services.accountGdprDelete}</span>
                     </button>
                   </div>
                 </section>
@@ -1811,10 +1820,10 @@ export const AccountPage: React.FC = () => {
           {tab === 'favoris' && (
             <section className="space-y-4">
               <p className="text-xs text-[#57534E]">
-                Vos articles favoris sont synchronisés sur nos serveurs et mis en cache par le Service Worker pour une lecture hors-ligne.
+                {texts.services.accountFavoritesDesc}
               </p>
               {favoriteArticles.length === 0 ? (
-                <p className="text-sm text-[#57534E]">Aucun article enregistré pour le moment.</p>
+                <p className="text-sm text-[#57534E]">{texts.services.accountFavoritesEmpty}</p>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                   {favoriteArticles.map((art) => (
@@ -1828,7 +1837,7 @@ export const AccountPage: React.FC = () => {
           {tab === 'historique' && (
             <section className="divide-y divide-[#E2DDD3] dark:divide-[#262C36]">
               {reader.readingHistory.length === 0 ? (
-                <p className="text-sm text-[#57534E]">Aucun article lu récemment.</p>
+                <p className="text-sm text-[#57534E]">{texts.services.accountHistoryEmpty}</p>
               ) : (
                 reader.readingHistory.map((h) => {
                   const matched = articles.find((a) => a.id === h.articleId);
@@ -1841,7 +1850,7 @@ export const AccountPage: React.FC = () => {
                         {title}
                       </Link>
                       <span className="text-xs text-[#57534E] shrink-0 tabular-nums">
-                        Lu le {formatFrenchDate(h.readAt, true)}
+                        {formatFrenchDate(h.readAt, true, language)}
                       </span>
                     </div>
                   );
@@ -1853,7 +1862,7 @@ export const AccountPage: React.FC = () => {
           {tab === 'preferences' && (
             <section className="grid grid-cols-1 md:grid-cols-2 gap-8">
               <div className="p-6 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36]">
-                <h2 className="font-editorial text-xl font-bold mb-3">Rubriques suivies</h2>
+                <h2 className="font-editorial text-xl font-bold mb-3">{texts.services.accountFollowedSections}</h2>
                 <div className="flex flex-wrap gap-2">
                   {categories.map((c) => {
                     const active = reader.interests.includes(c.slug);
@@ -1866,7 +1875,7 @@ export const AccountPage: React.FC = () => {
                           active ? 'bg-[#102A43] text-white border-[#102A43]' : 'border-[#D6CEBE] dark:border-[#2C333F]'
                         }`}
                       >
-                        {c.name}
+                        {translateCategoryName(c.slug, c.name, language)}
                       </button>
                     );
                   })}
@@ -1874,7 +1883,7 @@ export const AccountPage: React.FC = () => {
               </div>
 
               <div className="p-6 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36]">
-                <h2 className="font-editorial text-xl font-bold mb-3">Mes newsletters</h2>
+                <h2 className="font-editorial text-xl font-bold mb-3">{texts.services.accountMyNewsletters}</h2>
                 <div className="space-y-2.5">
                   {newsletterTopics.map((t) => {
                     const sub = reader.subscribedNewsletters.includes(t.id);
@@ -1896,14 +1905,14 @@ export const AccountPage: React.FC = () => {
 
           {tab === 'abonnement' && (
             <section className="p-6 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] max-w-xl space-y-4">
-              <h2 className="font-editorial text-2xl font-bold">Statut d’abonnement</h2>
+              <h2 className="font-editorial text-2xl font-bold">{texts.services.accountSubStatusTitle}</h2>
               <p className="text-sm">
-                Formule actuelle :{' '}
-                <strong>{currentPlan?.name || 'Lecteur gratuit'}</strong>
+                {texts.services.accountCurrentPlanLabel}{' '}
+                <strong>{currentPlan?.name || texts.services.accountFreeReader}</strong>
               </p>
               <div className="flex flex-wrap gap-3">
                 <Link to="/abonnement" className="px-4 py-2 text-xs font-semibold bg-[#102A43] text-white">
-                  Comparer les formules
+                  {texts.services.accountComparePlans}
                 </Link>
                 {reader.subscriptionPlanId && (
                   <button
@@ -1911,7 +1920,7 @@ export const AccountPage: React.FC = () => {
                     onClick={() => void subscribePlan(null)}
                     className="px-4 py-2 text-xs border border-[#B91C1C] text-[#B91C1C]"
                   >
-                    Résilier l’abonnement
+                    {texts.services.accountCancelPlan}
                   </button>
                 )}
               </div>
@@ -1930,10 +1939,10 @@ export const AccountPage: React.FC = () => {
           <div className="max-w-md w-full bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] p-6 space-y-4">
             <div className="flex items-center gap-2 text-[#B91C1C] font-semibold text-sm">
               <AlertTriangle className="w-5 h-5" />
-              <span>Confirmer la suppression définitive</span>
+              <span>{texts.services.accountDeleteConfirmTitle}</span>
             </div>
             <p className="text-xs text-[#57534E] dark:text-[#9CA3AF] leading-relaxed">
-              Cette action effacera votre profil, vos favoris, votre historique et vos abonnements de manière irréversible.
+              {texts.services.accountDeleteConfirmDesc}
             </p>
             <div className="flex justify-end gap-2 pt-2">
               <button
@@ -1941,7 +1950,7 @@ export const AccountPage: React.FC = () => {
                 onClick={() => setShowDeleteModal(false)}
                 className="px-4 py-2 text-xs border border-[#D6CEBE] dark:border-[#2C333F]"
               >
-                Annuler
+                {texts.institutional.careersCancel}
               </button>
               <button
                 type="button"
@@ -1949,7 +1958,7 @@ export const AccountPage: React.FC = () => {
                 onClick={() => void handleDeleteAccount()}
                 className="px-4 py-2 text-xs font-semibold bg-[#B91C1C] text-white disabled:opacity-60"
               >
-                {deletingAccount ? 'Suppression...' : 'Supprimer définitivement'}
+                {deletingAccount ? texts.services.accountDeleting : texts.services.accountDeleteConfirmCta}
               </button>
             </div>
           </div>

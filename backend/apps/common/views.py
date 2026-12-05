@@ -70,12 +70,22 @@ class RssFeedView(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request):
+        from apps.business.models import SiteSettings
+
         base_url = getattr(settings, "FRONTEND_URL", "http://localhost:3000").rstrip("/")
+        site_cfg = SiteSettings.objects.filter(id=1).first()
+        mag_name = site_cfg.magazine_name if site_cfg and site_cfg.magazine_name else "Le Méridien"
+        mag_desc = (
+            site_cfg.seo_global_description
+            if site_cfg and site_cfg.seo_global_description
+            else "Enquêtes, analyses politiques, économie, culture, sciences et planète."
+        )
+        mag_lang = (site_cfg.default_language or "fr").split("-")[0].lower() if site_cfg else "fr"
         feed = Rss201rev2Feed(
-            title="Le Méridien — Dernières actualités",
+            title=f"{mag_name} — Dernières actualités",
             link=f"{base_url}/",
-            description="Enquêtes, analyses politiques, économie, culture, sciences et planète en français.",
-            language="fr",
+            description=mag_desc,
+            language=mag_lang,
         )
         articles = (
             Article.objects.filter(status=Article.Status.PUBLIE)

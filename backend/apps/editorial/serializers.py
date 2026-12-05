@@ -47,14 +47,90 @@ def user_has_active_subscription_or_staff(request) -> bool:
 
 
 class CategorySerializer(serializers.ModelSerializer):
-    subtopics = serializers.SerializerMethodField()
+    slug = serializers.SlugField(required=False, allow_blank=True, max_length=64)
+    subtopics = serializers.SerializerMethodField(read_only=True)
+    subtopics_list = serializers.ListField(
+        child=serializers.CharField(max_length=100),
+        required=False,
+        write_only=True,
+    )
 
     class Meta:
         model = Category
-        fields = ["slug", "name", "description", "accent_color", "subtopics"]
+        fields = [
+            "slug",
+            "name",
+            "description",
+            "accent_color",
+            "display_order",
+            "subtopics",
+            "subtopics_list",
+        ]
 
     def get_subtopics(self, obj: Category) -> list[str]:
         return [s.name for s in obj.subtopics.all()]
+
+    def validate_name(self, value: str) -> str:
+        clean = sanitize_plain_text(value)
+        if len(clean) < 2:
+            raise serializers.ValidationError("Le nom de la rubrique doit contenir au moins 2 caractères.")
+        return clean
+
+    def validate_description(self, value: str) -> str:
+        return sanitize_plain_text(value)
+
+    def validate_accent_color(self, value: str) -> str:
+        import re
+
+        clean = sanitize_plain_text(value or "#102A43")
+        if not re.match(r"^#[0-9A-Fa-f]{3,8}$", clean):
+            raise serializers.ValidationError("La couleur d'accent doit être un code hexadécimal valide.")
+        return clean
+
+    def _sync_subtopics(self, category: Category, names: list[str] | None):
+        if names is None:
+            return
+        from .models import Subtopic
+
+        cleaned_names = []
+        for raw in names:
+            clean = sanitize_plain_text(str(raw))[:100]
+            if clean and clean not in cleaned_names:
+                cleaned_names.append(clean)
+        category.subtopics.all().delete()
+        for sub_name in cleaned_names:
+            Subtopic.objects.get_or_create(
+                category=category,
+                slug=slugify(sub_name) or "sous-rubrique",
+                defaults={"name": sub_name},
+            )
+
+    def create(self, validated_data):
+        subtopics_list = validated_data.pop("subtopics_list", None)
+        if not validated_data.get("slug"):
+            base = slugify(validated_data["name"])[:56] or "rubrique"
+            slug = base
+            counter = 1
+            while Category.objects.filter(slug=slug).exists():
+                slug = f"{base}-{counter}"
+                counter += 1
+            validated_data["slug"] = slug
+        else:
+            validated_data["slug"] = slugify(validated_data["slug"])[:64]
+            if Category.objects.filter(slug=validated_data["slug"]).exists():
+                raise serializers.ValidationError({"slug": "Une rubrique avec ce slug existe déjà."})
+        category = Category.objects.create(**validated_data)
+        self._sync_subtopics(category, subtopics_list)
+        return category
+
+    def update(self, instance: Category, validated_data):
+        subtopics_list = validated_data.pop("subtopics_list", None)
+        validated_data.pop("slug", None)
+        for attr, val in validated_data.items():
+            setattr(instance, attr, val)
+        instance.save()
+        self._sync_subtopics(instance, subtopics_list)
+        return instance
 
 
 class AuthorProfileSerializer(serializers.ModelSerializer):
@@ -345,6 +421,8 @@ class MediaAssetSerializer(serializers.ModelSerializer):
             "asset_type",
             "url",
             "mime_type",
+            "original_filename",
+            "file_size",
             "caption",
             "credit",
             "dimensions",

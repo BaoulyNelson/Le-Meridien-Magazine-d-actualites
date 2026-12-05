@@ -1,14 +1,8 @@
 /* Types du modèle éditorial, de l'authentification serveur et du back-office de Le Méridien */
 
-export type CategorySlug =
-  | 'politique'
-  | 'economie'
-  | 'monde'
-  | 'societe'
-  | 'culture'
-  | 'sciences'
-  | 'sport'
-  | 'planete';
+export type CategorySlug = string;
+
+export type SupportedLanguage = 'fr' | 'en' | 'es';
 
 export type ArticleBadge = 'Exclusif' | 'Enquête' | 'Analyse' | 'Opinion' | 'Fact-check' | null;
 
@@ -98,6 +92,7 @@ export interface CategoryInfo {
   description: string;
   subtopics: string[];
   accentColor: string;
+  displayOrder?: number;
 }
 
 export interface Journalist {
@@ -373,6 +368,9 @@ export interface MediaAsset {
   title: string;
   type: 'image' | 'video' | 'audio' | 'document';
   url: string;
+  mimeType?: string;
+  originalFilename?: string;
+  fileSize?: number;
   caption: string;
   credit: string;
   uploadedAt: string;
@@ -500,10 +498,18 @@ export interface AnalyticsDashboardResponse {
 export interface SiteSettings {
   magazineName: string;
   slogan: string;
+  editionLabel: string;
   regionCoverage: string;
+  logoUrl: string;
+  faviconUrl: string;
   primaryColor: string;
   accentColor: string;
   defaultLanguage: string;
+  supportedLanguages: SupportedLanguage[];
+  contactEmail: string;
+  legalPublisher: string;
+  legalAddress: string;
+  demoDisclaimer: string;
   seoGlobalTitle: string;
   seoGlobalDescription: string;
   cookiesPolicyVersion: string;
@@ -514,6 +520,7 @@ export interface SiteSettings {
     instagram: string;
     youtube: string;
   };
+  showUtilityTicker: boolean;
   weatherDisplay: string;
   exchangeDisplay: string;
 }

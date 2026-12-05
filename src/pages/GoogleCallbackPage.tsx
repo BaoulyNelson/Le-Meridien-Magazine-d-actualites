@@ -5,12 +5,11 @@ import { AlertTriangle, Loader2 } from 'lucide-react';
 import { ApiError } from '../api/client';
 import { SeoHead } from '../components/common/SeoHead';
 import { useEditorial } from '../context/EditorialContext';
-import { FR_TEXTS } from '../i18n/fr';
 
 export const GoogleCallbackPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { completeGoogleCallback } = useEditorial();
+  const { completeGoogleCallback, settings, texts } = useEditorial();
   const processedRef = useRef(false);
   const [statusError, setStatusError] = useState<string | null>(null);
 
@@ -79,8 +78,8 @@ export const GoogleCallbackPage: React.FC = () => {
   return (
     <main className="max-w-lg mx-auto px-4 py-16">
       <SeoHead
-        title={`Connexion Google — ${FR_TEXTS.brand.name}`}
-        description="Finalisation sécurisée de votre connexion avec Google."
+        title={`${texts.services.googleCallbackTitle} — ${settings.magazineName}`}
+        description={texts.services.googleCallbackDesc}
       />
       <section
         aria-live="polite"
@@ -89,21 +88,21 @@ export const GoogleCallbackPage: React.FC = () => {
         {statusError ? (
           <>
             <AlertTriangle className="w-8 h-8 text-[#B91C1C] mx-auto" />
-            <h1 className="font-editorial text-2xl font-bold">Authentification interrompue</h1>
+            <h1 className="font-editorial text-2xl font-bold">{texts.services.googleCallbackErrorTitle}</h1>
             <p className="text-sm text-[#57534E] dark:text-[#9CA3AF]">{statusError}</p>
             <Link
               to="/compte"
               className="inline-block px-5 py-2.5 text-xs font-semibold bg-[#102A43] text-white"
             >
-              Retourner à l’écran de connexion
+              {texts.services.googleCallbackReturnLogin}
             </Link>
           </>
         ) : (
           <>
             <Loader2 className="w-8 h-8 animate-spin text-[#102A43] dark:text-sky-300 mx-auto" />
-            <h1 className="font-editorial text-2xl font-bold">Vérification avec Google en cours</h1>
+            <h1 className="font-editorial text-2xl font-bold">{texts.services.googleCallbackLoadingTitle}</h1>
             <p className="text-sm text-[#57534E] dark:text-[#9CA3AF]">
-              Validation sécurisée de votre identité auprès de nos serveurs...
+              {texts.services.googleCallbackLoadingDesc}
             </p>
           </>
         )}

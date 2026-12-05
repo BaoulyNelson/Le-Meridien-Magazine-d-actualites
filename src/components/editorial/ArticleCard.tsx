@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { Bookmark, Lock } from 'lucide-react';
 import { useEditorial } from '../../context/EditorialContext';
 import { trackAdClickApi } from '../../hooks/useEditorialApi';
-import { FR_TEXTS } from '../../i18n/fr';
+import { translateBadge, translateCategoryName } from '../../i18n/translations';
 import { AdvertiserCampaign, Article } from '../../types/editorial';
 import { formatRelativeTime } from '../../utils/formatters';
 import { EditorialImage } from '../common/EditorialImage';
@@ -14,7 +14,7 @@ export const ArticleCard: React.FC<{
   variant?: 'standard' | 'compact' | 'horizontal' | 'opinion';
   showImage?: boolean;
 }> = ({ article, variant = 'standard', showImage = true }) => {
-  const { journalists, reader, toggleFavorite, categories } = useEditorial();
+  const { journalists, reader, toggleFavorite, categories, texts, language } = useEditorial();
   const author = journalists.find((j) => j.id === article.authorId);
   const category = categories.find((c) => c.slug === article.category);
   const isSaved = reader.favorites.includes(article.id);
@@ -24,16 +24,18 @@ export const ArticleCard: React.FC<{
       <article className="py-3.5 border-b border-[#E2DDD3] dark:border-[#262C36] group">
         <div className="flex items-center gap-2 text-xs text-[#57534E] dark:text-[#9CA3AF]">
           <span className="uppercase tracking-wider font-semibold text-[#102A43] dark:text-sky-300">
-            {category?.name || article.category}
+            {translateCategoryName(article.category, category?.name || article.category, language)}
           </span>
           {article.badge && (
             <>
               <span aria-hidden="true">·</span>
-              <span className="text-[#B91C1C] dark:text-red-400 font-semibold">{article.badge}</span>
+              <span className="text-[#B91C1C] dark:text-red-400 font-semibold">
+                {translateBadge(article.badge, language)}
+              </span>
             </>
           )}
           <span aria-hidden="true">·</span>
-          <span className="tabular-nums">{formatRelativeTime(article.publishedAt)}</span>
+          <span className="tabular-nums">{formatRelativeTime(article.publishedAt, language)}</span>
         </div>
         <Link to={`/article/${article.slug}`} className="block mt-1">
           <h3 className="font-editorial text-lg font-semibold leading-snug group-hover:text-[#B91C1C] dark:group-hover:text-red-400 transition-colors">
@@ -82,19 +84,21 @@ export const ArticleCard: React.FC<{
         <div className={showImage ? 'col-span-8' : 'col-span-12'}>
           <div className="flex flex-wrap items-center gap-2 text-xs text-[#57534E] dark:text-[#9CA3AF]">
             <span className="uppercase tracking-wider font-semibold text-[#102A43] dark:text-sky-300">
-              {category?.name || article.category}
+              {translateCategoryName(article.category, category?.name || article.category, language)}
             </span>
             {article.badge && (
               <>
                 <span aria-hidden="true">·</span>
-                <span className="text-[#B91C1C] dark:text-red-400 font-semibold">{article.badge}</span>
+                <span className="text-[#B91C1C] dark:text-red-400 font-semibold">
+                  {translateBadge(article.badge, language)}
+                </span>
               </>
             )}
             {article.isPremium && (
               <>
                 <span aria-hidden="true">·</span>
                 <span className="inline-flex items-center gap-1 text-[#854D0E] dark:text-amber-400 font-medium">
-                  <Lock className="w-3 h-3" /> Abonnés
+                  <Lock className="w-3 h-3" /> {texts.home.subscribersShort}
                 </span>
               </>
             )}
@@ -108,9 +112,9 @@ export const ArticleCard: React.FC<{
           <div className="mt-2 flex items-center gap-2 text-xs text-[#57534E] dark:text-[#9CA3AF] tabular-nums">
             <span>{author?.name}</span>
             <span aria-hidden="true">·</span>
-            <span>{article.readTimeMinutes} min</span>
+            <span>{article.readTimeMinutes} {texts.home.minShort}</span>
             <span aria-hidden="true">·</span>
-            <span>{formatRelativeTime(article.publishedAt)}</span>
+            <span>{formatRelativeTime(article.publishedAt, language)}</span>
           </div>
         </div>
         {showImage && (
@@ -140,19 +144,21 @@ export const ArticleCard: React.FC<{
             to={`/rubrique/${article.category}`}
             className="uppercase tracking-wider font-semibold text-[#102A43] dark:text-sky-300 hover:underline"
           >
-            {category?.name || article.category}
+            {translateCategoryName(article.category, category?.name || article.category, language)}
           </Link>
           {article.badge && (
             <>
               <span aria-hidden="true">·</span>
-              <span className="text-[#B91C1C] dark:text-red-400 font-semibold">{article.badge}</span>
+              <span className="text-[#B91C1C] dark:text-red-400 font-semibold">
+                {translateBadge(article.badge, language)}
+              </span>
             </>
           )}
           {article.isPremium && (
             <>
               <span aria-hidden="true">·</span>
               <span className="inline-flex items-center gap-1 text-[#854D0E] dark:text-amber-400 font-medium">
-                <Lock className="w-3 h-3" /> Abonnés
+                <Lock className="w-3 h-3" /> {texts.home.subscribersShort}
               </span>
             </>
           )}
@@ -171,12 +177,12 @@ export const ArticleCard: React.FC<{
         <div className="flex items-center gap-2 tabular-nums">
           <span>{author?.name}</span>
           <span aria-hidden="true">·</span>
-          <span>{article.readTimeMinutes} min</span>
+          <span>{article.readTimeMinutes} {texts.home.minShort}</span>
         </div>
         <button
           type="button"
           onClick={() => toggleFavorite(article.id)}
-          aria-label={isSaved ? FR_TEXTS.article.savedFavorite : FR_TEXTS.article.saveFavorite}
+          aria-label={isSaved ? texts.article.savedFavorite : texts.article.saveFavorite}
           className={`p-1 hover:text-[#141413] dark:hover:text-white ${
             isSaved ? 'text-[#B91C1C] dark:text-red-400' : ''
           }`}
@@ -189,7 +195,7 @@ export const ArticleCard: React.FC<{
 };
 
 export const HeroStory: React.FC<{ article: Article }> = ({ article }) => {
-  const { journalists, categories } = useEditorial();
+  const { journalists, categories, texts, language } = useEditorial();
   const author = journalists.find((j) => j.id === article.authorId);
   const category = categories.find((c) => c.slug === article.category);
 
@@ -209,18 +215,18 @@ export const HeroStory: React.FC<{ article: Article }> = ({ article }) => {
           to={`/rubrique/${article.category}`}
           className="uppercase tracking-widest font-semibold text-[#102A43] dark:text-sky-300 hover:underline"
         >
-          {category?.name || article.category}
+          {translateCategoryName(article.category, category?.name || article.category, language)}
         </Link>
         {article.badge && (
           <>
             <span aria-hidden="true">·</span>
             <span className="text-[#B91C1C] dark:text-red-400 font-bold uppercase tracking-wider">
-              {article.badge}
+              {translateBadge(article.badge, language)}
             </span>
           </>
         )}
         <span aria-hidden="true">·</span>
-        <span className="tabular-nums">{formatRelativeTime(article.publishedAt)}</span>
+        <span className="tabular-nums">{formatRelativeTime(article.publishedAt, language)}</span>
       </div>
 
       <Link to={`/article/${article.slug}`} className="block mt-2">
@@ -234,10 +240,10 @@ export const HeroStory: React.FC<{ article: Article }> = ({ article }) => {
       </p>
 
       <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-[#57534E] dark:text-[#9CA3AF] tabular-nums">
-        <span>Par {author?.name}</span>
+        <span>{author?.name}</span>
         <span aria-hidden="true">·</span>
         <span>
-          {article.readTimeMinutes} {FR_TEXTS.article.readTimeSuffix}
+          {article.readTimeMinutes} {texts.article.readTimeSuffix}
         </span>
       </div>
     </article>
@@ -248,18 +254,19 @@ export const AdSlot: React.FC<{ campaign?: AdvertiserCampaign; variant?: 'banner
   campaign,
   variant = 'banner',
 }) => {
+  const { texts } = useEditorial();
   if (!campaign || !campaign.active) return null;
 
   return (
     <aside
-      aria-label={FR_TEXTS.home.adLabel}
+      aria-label={texts.home.adLabel}
       className={`border border-[#E2DDD3] dark:border-[#262C36] bg-[#EFECE5]/50 dark:bg-[#151921] ${
         variant === 'banner' ? 'px-5 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4' : 'p-5'
       }`}
     >
       <div>
         <span className="text-[10px] uppercase tracking-[0.2em] text-[#57534E] dark:text-[#9CA3AF] block mb-1">
-          {FR_TEXTS.home.adLabel} · {campaign.advertiser}
+          {texts.home.adLabel} · {campaign.advertiser}
         </span>
         <p className="font-editorial font-semibold text-base md:text-lg leading-snug">
           {campaign.title}

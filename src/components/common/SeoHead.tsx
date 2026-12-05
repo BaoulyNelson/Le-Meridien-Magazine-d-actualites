@@ -1,5 +1,6 @@
-/* Composant SEO dynamique : title, meta description, OpenGraph, Twitter Cards et JSON-LD */
+/* Composant SEO dynamique : title, meta description, OpenGraph, Twitter Cards, favicon et JSON-LD */
 import React, { useEffect } from 'react';
+import { useEditorial } from '../../context/EditorialContext';
 import { Article, Journalist } from '../../types/editorial';
 
 interface SeoHeadProps {
@@ -10,6 +11,8 @@ interface SeoHeadProps {
 }
 
 export const SeoHead: React.FC<SeoHeadProps> = ({ title, description, article, author }) => {
+  const { settings, language } = useEditorial();
+
   useEffect(() => {
     document.title = title;
 
@@ -26,9 +29,22 @@ export const SeoHead: React.FC<SeoHeadProps> = ({ title, description, article, a
     setMeta('name', 'description', description);
     setMeta('property', 'og:title', title);
     setMeta('property', 'og:description', description);
+    setMeta('property', 'og:site_name', settings.magazineName);
     setMeta('property', 'og:type', article ? 'article' : 'website');
     setMeta('name', 'twitter:title', title);
     setMeta('name', 'twitter:description', description);
+
+    if (settings.faviconUrl) {
+      let iconLink = document.querySelector('link[rel="icon"]');
+      if (!iconLink) {
+        iconLink = document.createElement('link');
+        iconLink.setAttribute('rel', 'icon');
+        document.head.appendChild(iconLink);
+      }
+      iconLink.setAttribute('href', settings.faviconUrl);
+    }
+
+    const locale = language === 'en' ? 'en-US' : language === 'es' ? 'es-ES' : 'fr-FR';
 
     let ldScript = document.getElementById('dynamic-news-jsonld');
     if (article) {
@@ -45,20 +61,20 @@ export const SeoHead: React.FC<SeoHeadProps> = ({ title, description, article, a
         description: article.deck,
         datePublished: article.publishedAt,
         dateModified: article.updatedAt || article.publishedAt,
-        inLanguage: 'fr-FR',
+        inLanguage: locale,
         author: {
           '@type': 'Person',
-          name: author?.name || 'La Rédaction du Méridien',
+          name: author?.name || settings.magazineName,
         },
         publisher: {
           '@type': 'NewsMediaOrganization',
-          name: 'Le Méridien',
+          name: settings.magazineName,
         },
       });
     } else if (ldScript) {
       ldScript.remove();
     }
-  }, [title, description, article, author]);
+  }, [title, description, article, author, settings.magazineName, settings.faviconUrl, language]);
 
   return null;
 };

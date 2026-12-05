@@ -666,7 +666,7 @@ export async function fetchCmsMedia(): Promise<MediaAsset[]> {
 
 export async function uploadCmsMediaApi(input: {
   title: string;
-  assetType: MediaAsset['type'];
+  assetType: MediaAsset['type'] | 'auto';
   caption: string;
   credit: string;
   cropFocus?: MediaAsset['cropFocus'];
@@ -675,7 +675,7 @@ export async function uploadCmsMediaApi(input: {
 }): Promise<MediaAsset> {
   const form = new FormData();
   form.append('title', input.title);
-  form.append('asset_type', input.assetType);
+  form.append('asset_type', input.assetType || 'auto');
   form.append('caption', input.caption);
   form.append('credit', input.credit);
   form.append('crop_focus', input.cropFocus || 'center');
@@ -704,6 +704,10 @@ export async function updateCmsMediaApi(asset: MediaAsset): Promise<MediaAsset> 
   return mapMediaAsset(res);
 }
 
+export async function deleteCmsMediaApi(mediaId: string): Promise<void> {
+  await apiRequest<void>(`/cms/media/${mediaId}/`, { method: 'DELETE' });
+}
+
 export async function reorderFrontPageApi(featuredId: string, subFeaturedIds: string[]) {
   return apiRequest<{ featured_id: string; sub_featured_ids: string[]; message: string }>(
     '/cms/frontpage/',
@@ -712,6 +716,55 @@ export async function reorderFrontPageApi(featuredId: string, subFeaturedIds: st
       body: { featured_id: featuredId, sub_featured_ids: subFeaturedIds },
     }
   );
+}
+
+export async function createCmsCategoryApi(input: {
+  slug?: string;
+  name: string;
+  description: string;
+  accentColor: string;
+  displayOrder?: number;
+  subtopics?: string[];
+}): Promise<CategoryInfo> {
+  const res = await apiRequest<Record<string, any>>('/cms/categories/', {
+    method: 'POST',
+    body: {
+      ...(input.slug ? { slug: input.slug } : {}),
+      name: input.name,
+      description: input.description,
+      accent_color: input.accentColor,
+      display_order: input.displayOrder ?? 0,
+      ...(input.subtopics ? { subtopics_list: input.subtopics } : {}),
+    },
+  });
+  return mapCategory(res);
+}
+
+export async function updateCmsCategoryApi(
+  slug: CategorySlug,
+  input: {
+    name: string;
+    description: string;
+    accentColor: string;
+    displayOrder?: number;
+    subtopics?: string[];
+  }
+): Promise<CategoryInfo> {
+  const res = await apiRequest<Record<string, any>>(`/cms/categories/${encodeURIComponent(slug)}/`, {
+    method: 'PATCH',
+    body: {
+      name: input.name,
+      description: input.description,
+      accent_color: input.accentColor,
+      display_order: input.displayOrder ?? 0,
+      ...(input.subtopics ? { subtopics_list: input.subtopics } : {}),
+    },
+  });
+  return mapCategory(res);
+}
+
+export async function deleteCmsCategoryApi(slug: CategorySlug): Promise<void> {
+  await apiRequest<void>(`/cms/categories/${encodeURIComponent(slug)}/`, { method: 'DELETE' });
 }
 
 export async function addCategorySubtopicApi(slug: CategorySlug, name: string): Promise<CategoryInfo> {
@@ -870,14 +923,23 @@ export async function updateCmsSettingsApi(settings: SiteSettings): Promise<Site
     body: {
       magazine_name: settings.magazineName,
       slogan: settings.slogan,
+      edition_label: settings.editionLabel,
       region_coverage: settings.regionCoverage,
+      logo_url: settings.logoUrl,
+      favicon_url: settings.faviconUrl,
       primary_color: settings.primaryColor,
       accent_color: settings.accentColor,
       default_language: settings.defaultLanguage,
+      supported_languages: settings.supportedLanguages,
+      contact_email: settings.contactEmail,
+      legal_publisher: settings.legalPublisher,
+      legal_address: settings.legalAddress,
+      demo_disclaimer: settings.demoDisclaimer,
       seo_global_title: settings.seoGlobalTitle,
       seo_global_description: settings.seoGlobalDescription,
       cookies_policy_version: settings.cookiesPolicyVersion,
       social_links: settings.socialLinks,
+      show_utility_ticker: settings.showUtilityTicker,
       weather_display: settings.weatherDisplay,
       exchange_display: settings.exchangeDisplay,
     },

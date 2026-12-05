@@ -1,9 +1,12 @@
 /* Gestionnaire strict de cookies navigateur réservé exclusivement aux préférences d'interface autorisées :
-   thème (clair/sombre), mode lecture, taille de texte et consentement cookies. */
+   thème (clair/sombre), mode lecture, taille de texte, langue d'interface et consentement cookies. */
+
+import { SupportedLanguage } from '../types/editorial';
 
 export type ThemeChoice = 'clair' | 'sombre';
 export type FontSizeChoice = 'sm' | 'md' | 'lg';
 export type CookieConsentChoice = 'pending' | 'all' | 'essential';
+export type LanguageChoice = SupportedLanguage;
 
 const COOKIE_PREFIX = 'lm_pref_';
 const MAX_AGE_ONE_YEAR = 60 * 60 * 24 * 365;
@@ -23,16 +26,27 @@ function writePreferenceCookie(key: string, value: string): void {
   )}; Path=/; Max-Age=${MAX_AGE_ONE_YEAR}; SameSite=Lax${secureFlag}`;
 }
 
+export function normalizeLanguageCode(raw?: string | null): LanguageChoice {
+  const base = (raw || 'fr').split('-')[0].toLowerCase();
+  if (base === 'en' || base === 'es') return base;
+  return 'fr';
+}
+
 export function getUiPreferences(): {
   theme: ThemeChoice;
   readingMode: boolean;
   fontSize: FontSizeChoice;
   cookieConsent: CookieConsentChoice;
+  language: LanguageChoice | null;
 } {
   const rawTheme = readCookie(`${COOKIE_PREFIX}theme`);
   const rawReading = readCookie(`${COOKIE_PREFIX}reading_mode`);
   const rawFont = readCookie(`${COOKIE_PREFIX}font_size`);
   const rawConsent = readCookie(`${COOKIE_PREFIX}cookie_consent`);
+  const rawLang = readCookie(`${COOKIE_PREFIX}lang`);
+
+  const parsedLang: LanguageChoice | null =
+    rawLang === 'fr' || rawLang === 'en' || rawLang === 'es' ? rawLang : null;
 
   return {
     theme: rawTheme === 'sombre' ? 'sombre' : 'clair',
@@ -40,6 +54,7 @@ export function getUiPreferences(): {
     fontSize: rawFont === 'sm' || rawFont === 'lg' ? rawFont : 'md',
     cookieConsent:
       rawConsent === 'all' || rawConsent === 'essential' ? rawConsent : 'pending',
+    language: parsedLang,
   };
 }
 
@@ -57,4 +72,8 @@ export function saveFontSizePreference(size: FontSizeChoice): void {
 
 export function saveCookieConsentPreference(consent: CookieConsentChoice): void {
   writePreferenceCookie('cookie_consent', consent);
+}
+
+export function saveLanguagePreference(language: LanguageChoice): void {
+  writePreferenceCookie('lang', language);
 }

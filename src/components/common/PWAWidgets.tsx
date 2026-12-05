@@ -1,11 +1,12 @@
 /* Bouton d'installation PWA intégré et indicateur de mode hors-ligne */
 import React, { useState } from 'react';
 import { Download, WifiOff, X } from 'lucide-react';
+import { useEditorial } from '../../context/EditorialContext';
 import { useOnlineStatus, usePWAInstall } from '../../hooks/usePWA';
-import { FR_TEXTS } from '../../i18n/fr';
 
 export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
+  const { texts } = useEditorial();
   const [showIOSGuide, setShowIOSGuide] = useState(false);
 
   if (isInstalled) return null;
@@ -18,7 +19,7 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
         className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium bg-[#102A43] text-white hover:bg-[#163A5F] dark:bg-[#FAF8F4] dark:text-[#141413] dark:hover:bg-[#E2DDD3] transition-colors whitespace-nowrap shrink-0"
       >
         <Download className="w-3.5 h-3.5" />
-        <span>{compact ? 'Installer' : FR_TEXTS.utility.installApp}</span>
+        <span>{compact ? texts.utility.installApp : texts.utility.installApp}</span>
       </button>
     );
   }
@@ -32,7 +33,7 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
           className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-[#D6CEBE] dark:border-[#2C333F] text-[#141413] dark:text-[#F4F1EA] hover:bg-[#EFECE5] dark:hover:bg-[#1B2028] transition-colors whitespace-nowrap shrink-0"
         >
           <Download className="w-3.5 h-3.5" />
-          <span>{FR_TEXTS.utility.installApp}</span>
+          <span>{texts.utility.installApp}</span>
         </button>
 
         {showIOSGuide && (
@@ -40,27 +41,27 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
             <div className="w-full max-w-sm bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] p-6">
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-lg font-editorial font-semibold">
-                  {FR_TEXTS.utility.installIosTitle}
+                  {texts.utility.installIosTitle}
                 </h3>
                 <button
                   type="button"
                   onClick={() => setShowIOSGuide(false)}
-                  aria-label={FR_TEXTS.utility.close}
+                  aria-label={texts.utility.close}
                   className="p-1 text-[#57534E] hover:text-[#141413] dark:hover:text-white"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
               <p className="text-sm text-[#57534E] dark:text-[#9CA3AF] space-y-2 leading-relaxed">
-                <span className="block">{FR_TEXTS.utility.installIosStep1}</span>
-                <span className="block">{FR_TEXTS.utility.installIosStep2}</span>
+                <span className="block">{texts.utility.installIosStep1}</span>
+                <span className="block">{texts.utility.installIosStep2}</span>
               </p>
               <button
                 type="button"
                 onClick={() => setShowIOSGuide(false)}
                 className="mt-5 w-full py-2 text-sm font-medium bg-[#102A43] text-white hover:bg-[#163A5F]"
               >
-                {FR_TEXTS.utility.close}
+                {texts.utility.close}
               </button>
             </div>
           </div>
@@ -74,6 +75,7 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
 
 export const OfflineIndicator: React.FC = () => {
   const isOnline = useOnlineStatus();
+  const { texts } = useEditorial();
   if (isOnline) return null;
 
   return (
@@ -82,7 +84,7 @@ export const OfflineIndicator: React.FC = () => {
       className="fixed bottom-16 md:bottom-4 left-4 z-50 flex items-center gap-2 px-3.5 py-2 bg-[#102A43] text-white text-xs font-medium border border-white/20 shadow-sm"
     >
       <WifiOff className="w-3.5 h-3.5 shrink-0" />
-      <span>{FR_TEXTS.utility.offlineBanner}</span>
+      <span>{texts.utility.offlineBanner}</span>
     </div>
   );
 };

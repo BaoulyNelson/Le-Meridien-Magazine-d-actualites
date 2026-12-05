@@ -234,11 +234,48 @@ SPECTACULAR_SETTINGS = {
 }
 
 # Limites d'upload sécurisées
-MAX_UPLOAD_SIZE_BYTES = 10 * 1024 * 1024  # 10 Mo
-ALLOWED_IMAGE_MIME_TYPES = {"image/jpeg", "image/png", "image/webp"}
-ALLOWED_AUDIO_MIME_TYPES = {"audio/mpeg", "audio/mp4", "audio/ogg"}
-ALLOWED_VIDEO_MIME_TYPES = {"video/mp4", "video/webm"}
-ALLOWED_DOC_MIME_TYPES = {"application/pdf"}
+MAX_UPLOAD_SIZE_BYTES = 25 * 1024 * 1024  # 25 Mo
+ALLOWED_IMAGE_MIME_TYPES = {
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+    "image/gif",
+    "image/avif",
+}
+ALLOWED_AUDIO_MIME_TYPES = {
+    "audio/mpeg",
+    "audio/mp4",
+    "audio/ogg",
+    "audio/wav",
+    "audio/x-wav",
+    "audio/webm",
+    "audio/aac",
+}
+ALLOWED_VIDEO_MIME_TYPES = {
+    "video/mp4",
+    "video/webm",
+    "video/quicktime",
+}
+ALLOWED_DOC_MIME_TYPES = {
+    "application/pdf",
+    "application/msword",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/vnd.ms-excel",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "application/vnd.ms-powerpoint",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "application/vnd.oasis.opendocument.text",
+    "application/vnd.oasis.opendocument.spreadsheet",
+    "application/vnd.oasis.opendocument.presentation",
+    "text/plain",
+    "text/csv",
+    "text/markdown",
+    "application/json",
+    "application/rtf",
+    "text/rtf",
+    "application/zip",
+    "application/x-zip-compressed",
+}
 
 # Sécurité authentification (verrouillage)
 AUTH_MAX_FAILED_ATTEMPTS = 5

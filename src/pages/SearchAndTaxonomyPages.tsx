@@ -7,11 +7,11 @@ import { SeoHead } from '../components/common/SeoHead';
 import { ArticleCard } from '../components/editorial/ArticleCard';
 import { useEditorial } from '../context/EditorialContext';
 import { fetchPublicArticles } from '../hooks/useEditorialApi';
-import { FR_TEXTS } from '../i18n/fr';
+import { translateBadge, translateCategoryName } from '../i18n/translations';
 
 export const SearchPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { publishedArticles, categories, journalists } = useEditorial();
+  const { publishedArticles, categories, journalists, settings, texts, language } = useEditorial();
 
   const [query, setQuery] = useState(searchParams.get('q') || '');
   const [catFilter, setCatFilter] = useState('all');
@@ -57,12 +57,12 @@ export const SearchPage: React.FC = () => {
   return (
     <main className="max-w-[1280px] mx-auto px-4 md:px-6 pt-8 space-y-8">
       <SeoHead
-        title={`${FR_TEXTS.search.title} — ${FR_TEXTS.brand.name}`}
-        description="Recherchez dans l'ensemble des enquêtes, analyses et articles publiés par Le Méridien."
+        title={`${texts.search.title} — ${settings.magazineName}`}
+        description={`Recherchez dans l'ensemble des enquêtes, analyses et articles publiés par ${settings.magazineName}.`}
       />
 
       <header className="pb-6 border-b border-[#E2DDD3] dark:border-[#262C36]">
-        <h1 className="font-editorial text-3xl md:text-4xl font-bold mb-4">{FR_TEXTS.search.title}</h1>
+        <h1 className="font-editorial text-3xl md:text-4xl font-bold mb-4">{texts.search.title}</h1>
         <div className="relative max-w-2xl">
           <Search className="w-4 h-4 text-[#57534E] absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
@@ -72,7 +72,7 @@ export const SearchPage: React.FC = () => {
               setQuery(e.target.value);
               setSearchParams(e.target.value ? { q: e.target.value } : {});
             }}
-            placeholder={FR_TEXTS.search.placeholder}
+            placeholder={texts.search.placeholder}
             className="w-full pl-10 pr-4 py-3 text-sm bg-white dark:bg-[#151921] border border-[#D6CEBE] dark:border-[#2C333F] focus:outline-none focus:border-[#102A43]"
           />
         </div>
@@ -83,10 +83,10 @@ export const SearchPage: React.FC = () => {
             onChange={(e) => setCatFilter(e.target.value)}
             className="px-3 py-2 bg-white dark:bg-[#151921] border border-[#D6CEBE] dark:border-[#2C333F]"
           >
-            <option value="all">{FR_TEXTS.search.filterCategory}</option>
+            <option value="all">{texts.search.filterCategory}</option>
             {categories.map((c) => (
               <option key={c.slug} value={c.slug}>
-                {c.name}
+                {translateCategoryName(c.slug, c.name, language)}
               </option>
             ))}
           </select>
@@ -96,7 +96,7 @@ export const SearchPage: React.FC = () => {
             onChange={(e) => setAuthorFilter(e.target.value)}
             className="px-3 py-2 bg-white dark:bg-[#151921] border border-[#D6CEBE] dark:border-[#2C333F]"
           >
-            <option value="all">{FR_TEXTS.search.filterAuthor}</option>
+            <option value="all">{texts.search.filterAuthor}</option>
             {journalists.map((j) => (
               <option key={j.id} value={j.id}>
                 {j.name}
@@ -109,12 +109,12 @@ export const SearchPage: React.FC = () => {
             onChange={(e) => setBadgeFilter(e.target.value)}
             className="px-3 py-2 bg-white dark:bg-[#151921] border border-[#D6CEBE] dark:border-[#2C333F]"
           >
-            <option value="all">{FR_TEXTS.search.filterType}</option>
-            <option value="Exclusif">Exclusif</option>
-            <option value="Enquête">Enquête</option>
-            <option value="Analyse">Analyse</option>
-            <option value="Opinion">Opinion</option>
-            <option value="Fact-check">Fact-check</option>
+            <option value="all">{texts.search.filterType}</option>
+            <option value="Exclusif">{translateBadge('Exclusif', language)}</option>
+            <option value="Enquête">{translateBadge('Enquête', language)}</option>
+            <option value="Analyse">{translateBadge('Analyse', language)}</option>
+            <option value="Opinion">{translateBadge('Opinion', language)}</option>
+            <option value="Fact-check">{translateBadge('Fact-check', language)}</option>
           </select>
 
           <select
@@ -122,21 +122,21 @@ export const SearchPage: React.FC = () => {
             onChange={(e) => setPeriodFilter(e.target.value)}
             className="px-3 py-2 bg-white dark:bg-[#151921] border border-[#D6CEBE] dark:border-[#2C333F]"
           >
-            <option value="all">{FR_TEXTS.search.filterPeriod}</option>
-            <option value="week">7 derniers jours</option>
-            <option value="month">30 derniers jours</option>
+            <option value="all">{texts.search.filterPeriod}</option>
+            <option value="week">{texts.category.periodWeek}</option>
+            <option value="month">{texts.category.periodMonth}</option>
           </select>
         </div>
       </header>
 
       <p className="text-xs uppercase tracking-wider text-[#57534E] tabular-nums">
         {searchQuery.isFetching
-          ? 'Recherche en cours...'
-          : `${results.length} ${FR_TEXTS.search.resultsCount}`}
+          ? '...'
+          : `${results.length} ${texts.search.resultsCount}`}
       </p>
 
       {results.length === 0 ? (
-        <p className="py-12 text-center text-[#57534E]">{FR_TEXTS.search.noResults}</p>
+        <p className="py-12 text-center text-[#57534E]">{texts.search.noResults}</p>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
           {results.map((art) => (
@@ -150,13 +150,13 @@ export const SearchPage: React.FC = () => {
 
 export const AuthorPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
-  const { journalists, publishedArticles, isLoading } = useEditorial();
+  const { journalists, publishedArticles, isLoading, settings, texts } = useEditorial();
   const author = journalists.find((j) => j.id === id) || journalists[0];
 
   if (!author) {
     return (
       <main className="max-w-[1280px] mx-auto px-4 md:px-6 pt-12 text-center text-sm text-[#57534E]">
-        {isLoading ? 'Chargement du profil journaliste...' : 'Auteur introuvable.'}
+        {isLoading ? texts.search.loadingAuthor : texts.search.authorNotFound}
       </main>
     );
   }
@@ -168,7 +168,7 @@ export const AuthorPage: React.FC = () => {
   return (
     <main className="max-w-[1280px] mx-auto px-4 md:px-6 pt-8 space-y-8">
       <SeoHead
-        title={`${author.name} — ${FR_TEXTS.brand.name}`}
+        title={`${author.name} — ${settings.magazineName}`}
         description={author.bio}
       />
       <header className="p-6 md:p-8 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] flex flex-col sm:flex-row items-start sm:items-center gap-6">
@@ -180,7 +180,7 @@ export const AuthorPage: React.FC = () => {
         </div>
         <div>
           <span className="text-xs uppercase tracking-widest text-[#57534E]">
-            Rédaction · {author.location}
+            {texts.search.newsroomLabel} · {author.location}
           </span>
           <h1 className="font-editorial text-3xl md:text-4xl font-bold mt-1">{author.name}</h1>
           <p className="text-sm font-medium text-[#102A43] dark:text-sky-300 mt-0.5">{author.role}</p>
@@ -191,7 +191,7 @@ export const AuthorPage: React.FC = () => {
       </header>
 
       <h2 className="font-editorial text-2xl font-bold pb-2 border-b border-[#E2DDD3] dark:border-[#262C36]">
-        Articles signés par {author.name} ({articles.length})
+        {texts.search.articlesByPrefix} {author.name} ({articles.length})
       </h2>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
         {articles.map((art) => (
@@ -205,7 +205,7 @@ export const AuthorPage: React.FC = () => {
 export const TagPage: React.FC = () => {
   const { tag } = useParams<{ tag: string }>();
   const decoded = decodeURIComponent(tag || '');
-  const { publishedArticles } = useEditorial();
+  const { publishedArticles, settings, texts } = useEditorial();
   const matches = publishedArticles.filter((a) =>
     a.tags.some((t) => t.toLowerCase() === decoded.toLowerCase())
   );
@@ -213,18 +213,18 @@ export const TagPage: React.FC = () => {
   return (
     <main className="max-w-[1280px] mx-auto px-4 md:px-6 pt-8 space-y-8">
       <SeoHead
-        title={`Mot-clé : ${decoded} — ${FR_TEXTS.brand.name}`}
-        description={`Tous les articles du Méridien associés au thème ${decoded}.`}
+        title={`${texts.search.keywordLabel} : ${decoded} — ${settings.magazineName}`}
+        description={`${decoded} — ${settings.magazineName}.`}
       />
       <header className="pb-4 border-b-2 border-[#141413] dark:border-[#FAF8F4]">
-        <span className="text-xs uppercase tracking-widest text-[#57534E]">Thématique</span>
+        <span className="text-xs uppercase tracking-widest text-[#57534E]">{texts.search.topicLabel}</span>
         <h1 className="font-editorial text-3xl md:text-4xl font-bold mt-1">« {decoded} »</h1>
       </header>
       {matches.length === 0 ? (
         <p className="text-[#57534E]">
-          Aucun article trouvé pour ce mot-clé.{' '}
+          {texts.search.noTagMatches}{' '}
           <Link to="/recherche" className="underline">
-            Lancer une recherche élargie
+            {texts.search.launchBroaderSearch}
           </Link>
         </p>
       ) : (

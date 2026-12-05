@@ -1,32 +1,31 @@
 /* Pages Médias, En direct, Fact-check, Dossiers et Agenda */
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { Calendar, Headphones, MapPin, Play, ShieldCheck, X } from 'lucide-react';
 import { EditorialImage } from '../components/common/EditorialImage';
 import { SeoHead } from '../components/common/SeoHead';
 import { ArticleCard } from '../components/editorial/ArticleCard';
 import { useEditorial } from '../context/EditorialContext';
-import { FR_TEXTS } from '../i18n/fr';
+import { translateCategoryName } from '../i18n/translations';
 import { PhotoGallery, VideoItem } from '../types/editorial';
 import { formatFrenchDate, formatNumberFr, formatRelativeTime } from '../utils/formatters';
 
 export const LiveBlogPage: React.FC = () => {
-  const { liveBlogs } = useEditorial();
+  const { liveBlogs, settings, texts, language } = useEditorial();
   const [selectedId, setSelectedId] = useState(liveBlogs[0]?.id);
   const current = liveBlogs.find((lb) => lb.id === selectedId) || liveBlogs[0];
 
   return (
     <main className="max-w-[1100px] mx-auto px-4 md:px-6 pt-8 space-y-8">
       <SeoHead
-        title={`En direct — ${FR_TEXTS.brand.name}`}
-        description="Suivez les événements politiques, économiques et internationaux en direct avec la rédaction."
+        title={`${texts.nav.live} — ${settings.magazineName}`}
+        description={texts.media.liveDescription}
       />
       <header className="pb-6 border-b-2 border-[#B91C1C]">
         <span className="text-xs uppercase tracking-[0.2em] font-bold text-[#B91C1C] dark:text-red-400">
-          {FR_TEXTS.ticker.liveBadge} · Flux continu
+          {texts.ticker.liveBadge} · {texts.media.continuousStream}
         </span>
         <h1 className="font-editorial text-3xl md:text-5xl font-bold mt-1">
-          Les journaux en direct de la rédaction
+          {texts.media.liveHeading}
         </h1>
         <div className="mt-4 flex flex-wrap gap-2">
           {liveBlogs.map((lb) => (
@@ -63,13 +62,13 @@ export const LiveBlogPage: React.FC = () => {
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#57534E] dark:text-[#9CA3AF] mb-2">
                   <span className="font-semibold text-[#B91C1C] dark:text-red-400 tabular-nums">
-                    {formatFrenchDate(upd.timestamp, true)} ({formatRelativeTime(upd.timestamp)})
+                    {formatFrenchDate(upd.timestamp, true, language)} ({formatRelativeTime(upd.timestamp, language)})
                   </span>
-                  <span>Par {upd.authorName}</span>
+                  <span>{texts.media.byPrefix} {upd.authorName}</span>
                 </div>
                 {upd.isKeyEvent && (
                   <p className="text-[11px] uppercase tracking-widest font-bold text-[#102A43] dark:text-sky-300 mb-1">
-                    Fait marquant
+                    {texts.media.keyEvent}
                   </p>
                 )}
                 <h3 className="font-editorial text-xl font-bold">{upd.title}</h3>
@@ -84,7 +83,7 @@ export const LiveBlogPage: React.FC = () => {
 };
 
 export const FactCheckPage: React.FC = () => {
-  const { publishedArticles } = useEditorial();
+  const { publishedArticles, settings, texts } = useEditorial();
   const [verdict, setVerdict] = useState<string>('Tous');
   const factChecks = publishedArticles.filter(
     (a) =>
@@ -92,34 +91,42 @@ export const FactCheckPage: React.FC = () => {
       (verdict === 'Tous' || a.factCheckVerdict === verdict)
   );
 
+  const verdictOptions = ['Tous', 'Faux', 'Trompeur', 'Incomplet', 'Vrai'] as const;
+
   return (
     <main className="max-w-[1280px] mx-auto px-4 md:px-6 pt-8 space-y-8">
       <SeoHead
-        title={`Fact-check — ${FR_TEXTS.brand.name}`}
-        description="Vérification rigoureuse des affirmations virales, chiffres publics et rumeurs numériques."
+        title={`${texts.nav.factCheck} — ${settings.magazineName}`}
+        description={texts.media.factCheckSubtitle}
       />
       <header className="pb-6 border-b-2 border-[#141413] dark:border-[#FAF8F4]">
         <div className="flex items-center gap-2 text-xs uppercase tracking-widest text-[#102A43] dark:text-sky-300 font-semibold">
           <ShieldCheck className="w-4 h-4" />
-          <span>Cellule de vérification</span>
+          <span>{texts.media.factCheckUnit}</span>
         </div>
-        <h1 className="font-editorial text-4xl font-bold mt-1">Fact-check & Désintox</h1>
+        <h1 className="font-editorial text-4xl font-bold mt-1">{texts.media.factCheckHeading}</h1>
         <p className="font-prose text-lg text-[#57534E] dark:text-[#9CA3AF] mt-2 max-w-2xl">
-          Chaque affirmation publique ou virale est confrontée aux textes officiels, statistiques primaires et chercheurs indépendants.
+          {texts.media.factCheckSubtitle}
         </p>
         <div className="mt-4 flex flex-wrap gap-2 text-xs">
-          {['Tous', 'Faux', 'Trompeur', 'Incomplet', 'Vrai'].map((v) => (
-            <button
-              key={v}
-              type="button"
-              onClick={() => setVerdict(v)}
-              className={`px-3 py-1.5 border ${
-                verdict === v ? 'bg-[#102A43] text-white border-[#102A43]' : 'border-[#D6CEBE] dark:border-[#2C333F]'
-              }`}
-            >
-              {v}
-            </button>
-          ))}
+          {verdictOptions.map((v) => {
+            const label =
+              v === 'Tous'
+                ? texts.media.verdictAll
+                : texts.media.verdicts[v];
+            return (
+              <button
+                key={v}
+                type="button"
+                onClick={() => setVerdict(v)}
+                className={`px-3 py-1.5 border ${
+                  verdict === v ? 'bg-[#102A43] text-white border-[#102A43]' : 'border-[#D6CEBE] dark:border-[#2C333F]'
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
         </div>
       </header>
 
@@ -128,7 +135,9 @@ export const FactCheckPage: React.FC = () => {
           <div key={art.id} className="space-y-2">
             {art.factCheckVerdict && (
               <p className="text-xs font-bold uppercase tracking-wider text-[#B91C1C] dark:text-red-400">
-                Verdict : {art.factCheckVerdict}
+                {texts.article.verdictLabel} :{' '}
+                {texts.media.verdicts[art.factCheckVerdict as keyof typeof texts.media.verdicts] ||
+                  art.factCheckVerdict}
               </p>
             )}
             <ArticleCard article={art} />
@@ -140,21 +149,26 @@ export const FactCheckPage: React.FC = () => {
 };
 
 export const DossiersPage: React.FC = () => {
-  const { dossiers, publishedArticles } = useEditorial();
+  const { dossiers, publishedArticles, categories, settings, texts, language } = useEditorial();
   return (
     <main className="max-w-[1280px] mx-auto px-4 md:px-6 pt-8 space-y-10">
       <SeoHead
-        title={`Dossiers spéciaux — ${FR_TEXTS.brand.name}`}
-        description="Séries thématiques et enquêtes au long cours de la rédaction du Méridien."
+        title={`${texts.home.dossiersTitle} — ${settings.magazineName}`}
+        description={`${texts.home.dossiersTitle} — ${settings.magazineName}.`}
       />
       <header className="pb-6 border-b-2 border-[#141413] dark:border-[#FAF8F4]">
-        <span className="text-xs uppercase tracking-widest text-[#57534E]">Grands formats</span>
-        <h1 className="font-editorial text-4xl font-bold mt-1">{FR_TEXTS.home.dossiersTitle}</h1>
+        <span className="text-xs uppercase tracking-widest text-[#57534E]">{texts.media.longReads}</span>
+        <h1 className="font-editorial text-4xl font-bold mt-1">{texts.home.dossiersTitle}</h1>
       </header>
 
       <div className="space-y-12">
         {dossiers.map((dos) => {
           const linked = publishedArticles.filter((a) => dos.articleIds.includes(a.id));
+          const categoryLabel = translateCategoryName(
+            dos.category,
+            categories.find((c) => c.slug === dos.category)?.name || dos.category,
+            language
+          );
           return (
             <section
               key={dos.id}
@@ -166,7 +180,7 @@ export const DossiersPage: React.FC = () => {
                 </div>
                 <div className="lg:col-span-7">
                   <span className="text-xs uppercase tracking-widest font-semibold text-[#102A43] dark:text-sky-300">
-                    Dossier · {dos.category}
+                    {texts.media.dossierPrefix} · {categoryLabel}
                   </span>
                   <h2 className="font-editorial text-3xl font-bold mt-1">{dos.title}</h2>
                   <p className="text-sm font-medium text-[#57534E] dark:text-[#9CA3AF] mt-1">
@@ -189,14 +203,14 @@ export const DossiersPage: React.FC = () => {
 };
 
 export const VideosPage: React.FC = () => {
-  const { videos } = useEditorial();
+  const { videos, settings, texts, language } = useEditorial();
   const [activeVideo, setActiveVideo] = useState<VideoItem | null>(null);
 
   return (
     <main className="max-w-[1280px] mx-auto px-4 md:px-6 pt-8 space-y-8">
-      <SeoHead title={`Vidéos — ${FR_TEXTS.brand.name}`} description="Reportages vidéo et décryptages." />
+      <SeoHead title={`${texts.home.videosTitle} — ${settings.magazineName}`} description={`${texts.home.videosTitle} — ${settings.magazineName}.`} />
       <header className="pb-4 border-b-2 border-[#141413] dark:border-[#FAF8F4]">
-        <h1 className="font-editorial text-4xl font-bold">{FR_TEXTS.home.videosTitle}</h1>
+        <h1 className="font-editorial text-4xl font-bold">{texts.home.videosTitle}</h1>
       </header>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
@@ -224,7 +238,7 @@ export const VideosPage: React.FC = () => {
             </button>
             <p className="text-sm text-[#57534E] dark:text-[#9CA3AF] mt-1">{v.summary}</p>
             <p className="text-xs text-[#57534E] mt-2 tabular-nums">
-              {v.authorName} · {formatNumberFr(v.views)} vues
+              {v.authorName} · {formatNumberFr(v.views, language)} {texts.media.viewsSuffix}
             </p>
           </div>
         ))}
@@ -235,9 +249,9 @@ export const VideosPage: React.FC = () => {
           <div className="max-w-3xl w-full bg-[#141413] text-white border border-white/20 p-6">
             <div className="flex items-center justify-between mb-4">
               <span className="text-xs uppercase tracking-widest text-sky-300">
-                Lecteur vidéo · {activeVideo.duration}
+                {texts.media.videoPlayerLabel} · {activeVideo.duration}
               </span>
-              <button type="button" onClick={() => setActiveVideo(null)} aria-label="Fermer">
+              <button type="button" onClick={() => setActiveVideo(null)} aria-label={texts.utility.close}>
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -250,7 +264,7 @@ export const VideosPage: React.FC = () => {
                   src={activeVideo.videoUrl}
                   className="w-full h-full object-contain bg-black"
                 >
-                  Votre navigateur ne prend pas en charge la lecture vidéo HTML5.
+                  {texts.media.videoUnsupported}
                 </video>
               ) : (
                 <>
@@ -263,7 +277,7 @@ export const VideosPage: React.FC = () => {
                   <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-6 bg-black/50">
                     <p className="font-editorial text-xl font-bold max-w-lg">{activeVideo.title}</p>
                     <p className="text-xs text-white/85 mt-2">
-                      Source vidéo non disponible pour le moment · Par {activeVideo.authorName}
+                      {texts.media.videoUnavailable} · {texts.media.byPrefix} {activeVideo.authorName}
                     </p>
                   </div>
                 </>
@@ -277,14 +291,14 @@ export const VideosPage: React.FC = () => {
 };
 
 export const PodcastsPage: React.FC = () => {
-  const { podcasts, setActivePodcast } = useEditorial();
+  const { podcasts, setActivePodcast, settings, texts } = useEditorial();
   return (
     <main className="max-w-[1100px] mx-auto px-4 md:px-6 pt-8 space-y-8">
-      <SeoHead title={`Podcasts — ${FR_TEXTS.brand.name}`} description="Les émissions audio de la rédaction." />
+      <SeoHead title={`${texts.home.podcastsTitle} — ${settings.magazineName}`} description={`${texts.home.podcastsTitle} — ${settings.magazineName}.`} />
       <header className="pb-4 border-b-2 border-[#141413] dark:border-[#FAF8F4]">
         <h1 className="font-editorial text-4xl font-bold flex items-center gap-3">
           <Headphones className="w-8 h-8 text-[#102A43] dark:text-sky-300" />
-          <span>{FR_TEXTS.home.podcastsTitle}</span>
+          <span>{texts.home.podcastsTitle}</span>
         </h1>
       </header>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -298,7 +312,7 @@ export const PodcastsPage: React.FC = () => {
             </div>
             <div className="flex-1 min-w-0">
               <span className="text-xs uppercase tracking-wider text-[#57534E] dark:text-[#9CA3AF]">
-                {pod.series} · Ép. {pod.episodeNumber} · {pod.durationLabel}
+                {pod.series} · {texts.media.episodeShort} {pod.episodeNumber} · {pod.durationLabel}
               </span>
               <h2 className="font-editorial text-lg font-bold mt-1">{pod.title}</h2>
               <p className="text-xs text-[#57534E] dark:text-[#9CA3AF] mt-1">{pod.summary}</p>
@@ -308,7 +322,7 @@ export const PodcastsPage: React.FC = () => {
                 className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-[#102A43] text-white"
               >
                 <Play className="w-3.5 h-3.5" />
-                <span>Écouter l’épisode</span>
+                <span>{texts.media.listenEpisode}</span>
               </button>
             </div>
           </article>
@@ -319,14 +333,14 @@ export const PodcastsPage: React.FC = () => {
 };
 
 export const GalleriesPage: React.FC = () => {
-  const { galleries } = useEditorial();
+  const { galleries, settings, texts } = useEditorial();
   const [selected, setSelected] = useState<PhotoGallery | null>(null);
 
   return (
     <main className="max-w-[1280px] mx-auto px-4 md:px-6 pt-8 space-y-8">
-      <SeoHead title={`Galeries photos — ${FR_TEXTS.brand.name}`} description="Grands formats photojournalistiques." />
+      <SeoHead title={`${texts.home.galleriesTitle} — ${settings.magazineName}`} description={`${texts.home.galleriesTitle} — ${settings.magazineName}.`} />
       <header className="pb-4 border-b-2 border-[#141413] dark:border-[#FAF8F4]">
-        <h1 className="font-editorial text-4xl font-bold">{FR_TEXTS.home.galleriesTitle}</h1>
+        <h1 className="font-editorial text-4xl font-bold">{texts.home.galleriesTitle}</h1>
       </header>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
@@ -338,7 +352,7 @@ export const GalleriesPage: React.FC = () => {
               )}
               <div className="p-5">
                 <span className="text-xs uppercase tracking-widest text-[#57534E]">
-                  {gal.photographer} · {gal.photos.length} photographies
+                  {gal.photographer} · {gal.photos.length} {texts.media.photosLongSuffix}
                 </span>
                 <h2 className="font-editorial text-2xl font-bold mt-1">{gal.title}</h2>
                 <p className="text-sm text-[#57534E] dark:text-[#9CA3AF] mt-2">{gal.description}</p>
@@ -354,11 +368,11 @@ export const GalleriesPage: React.FC = () => {
             <div className="flex items-center justify-between mb-6">
               <div>
                 <p className="text-xs uppercase tracking-widest text-white/70">
-                  Reportage photo · {selected.photographer}
+                  {texts.media.photoReportage} · {selected.photographer}
                 </p>
                 <h2 className="font-editorial text-2xl font-bold">{selected.title}</h2>
               </div>
-              <button type="button" onClick={() => setSelected(null)} aria-label="Fermer la galerie">
+              <button type="button" onClick={() => setSelected(null)} aria-label={texts.media.closeGallery}>
                 <X className="w-6 h-6" />
               </button>
             </div>
@@ -383,16 +397,16 @@ export const GalleriesPage: React.FC = () => {
 };
 
 export const AgendaPage: React.FC = () => {
-  const { events } = useEditorial();
+  const { events, settings, texts } = useEditorial();
   const [cityFilter, setCityFilter] = useState('Toutes');
   const cities = ['Toutes', ...Array.from(new Set(events.map((e) => e.city)))];
   const visible = events.filter((e) => cityFilter === 'Toutes' || e.city === cityFilter);
 
   return (
     <main className="max-w-[1100px] mx-auto px-4 md:px-6 pt-8 space-y-8">
-      <SeoHead title={`Agenda — ${FR_TEXTS.brand.name}`} description="Débats, rencontres et conférences du journal." />
+      <SeoHead title={`${texts.home.agendaTitle} — ${settings.magazineName}`} description={`${texts.home.agendaTitle} — ${settings.magazineName}.`} />
       <header className="pb-4 border-b-2 border-[#141413] dark:border-[#FAF8F4]">
-        <h1 className="font-editorial text-4xl font-bold">{FR_TEXTS.home.agendaTitle}</h1>
+        <h1 className="font-editorial text-4xl font-bold">{texts.home.agendaTitle}</h1>
         <div className="mt-4 flex flex-wrap gap-2 text-xs">
           {cities.map((c) => (
             <button
@@ -403,7 +417,7 @@ export const AgendaPage: React.FC = () => {
                 cityFilter === c ? 'bg-[#102A43] text-white border-[#102A43]' : 'border-[#D6CEBE] dark:border-[#2C333F]'
               }`}
             >
-              {c}
+              {c === 'Toutes' ? texts.media.allCities : c}
             </button>
           ))}
         </div>
@@ -425,7 +439,7 @@ export const AgendaPage: React.FC = () => {
               <p className="text-sm text-[#57534E] dark:text-[#9CA3AF] mt-1">{ev.description}</p>
             </div>
             <div className="shrink-0 text-xs font-semibold">
-              {ev.isFree ? 'Entrée libre sur inscription' : 'Tarif abonné / public'}
+              {ev.isFree ? texts.media.freeEntry : texts.media.paidEntry}
             </div>
           </article>
         ))}
