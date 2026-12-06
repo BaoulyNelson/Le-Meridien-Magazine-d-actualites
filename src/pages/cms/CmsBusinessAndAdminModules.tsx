@@ -50,7 +50,7 @@ export const CmsAdsModule: React.FC = () => {
     useState<AdvertiserCampaign["placement"]>("banniere_haut");
   const [startDate, setStartDate] = useState(todayStr);
   const [endDate, setEndDate] = useState(plus30Str);
-  const [budgetEur, setBudgetEur] = useState(2500);
+  const [budgetEur, setBudgetEur] = useState(25000);
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
@@ -278,8 +278,8 @@ export const CmsSubscriptionsModule: React.FC = () => {
   const [editingPlanId, setEditingPlanId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [tagline, setTagline] = useState("");
-  const [monthlyPrice, setMonthlyPrice] = useState("4");
-  const [annualPrice, setAnnualPrice] = useState("40");
+  const [monthlyPrice, setMonthlyPrice] = useState("500");
+  const [annualPrice, setAnnualPrice] = useState("5000");
   const [highlighted, setHighlighted] = useState(false);
   const [features, setFeatures] = useState<string[]>([""]);
   const [submitting, setSubmitting] = useState(false);
@@ -323,8 +323,8 @@ export const CmsSubscriptionsModule: React.FC = () => {
     setEditingPlanId(null);
     setName("");
     setTagline("");
-    setMonthlyPrice("4");
-    setAnnualPrice("40");
+    setMonthlyPrice("500");
+    setAnnualPrice("5000");
     setHighlighted(false);
     setFeatures([""]);
   };
@@ -375,11 +375,11 @@ export const CmsSubscriptionsModule: React.FC = () => {
       !Number.isFinite(annualNum) ||
       monthlyNum < 0 ||
       annualNum < 0 ||
-      monthlyNum > 9999.99 ||
-      annualNum > 9999.99
+      monthlyNum > 999999.99 ||
+      annualNum > 999999.99
     ) {
       pushToast(
-        "Les tarifs doivent être des montants valides entre 0 et 9 999,99 HTG.",
+        "Les tarifs doivent être des montants valides entre 0 et 999 999,99 HTG.",
         "warning",
       );
       return;
@@ -531,7 +531,7 @@ export const CmsSubscriptionsModule: React.FC = () => {
                 type="number"
                 required
                 min={0}
-                max={9999.99}
+                max={999999.99}
                 step="0.01"
                 value={monthlyPrice}
                 onChange={(e) => setMonthlyPrice(e.target.value)}
@@ -546,7 +546,7 @@ export const CmsSubscriptionsModule: React.FC = () => {
                 type="number"
                 required
                 min={0}
-                max={9999.99}
+                max={999999.99}
                 step="0.01"
                 value={annualPrice}
                 onChange={(e) => setAnnualPrice(e.target.value)}
@@ -2095,7 +2095,7 @@ export const CmsSettingsModule: React.FC = () => {
                 onChange={(e) =>
                   setForm({ ...form, exchangeDisplay: e.target.value })
                 }
-                placeholder="Ex. EUR/USD 1,09 · BRVM +0,5 %"
+                placeholder="Ex. 1 USD = 132 HTG · Port-au-Prince 29 °C"
                 className="w-full p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
               />
             </label>

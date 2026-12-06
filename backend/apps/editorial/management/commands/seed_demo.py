@@ -918,17 +918,17 @@ class Command(BaseCommand):
 
         # 13. Abonnements, Régie publicitaire, Newsletters, Tâches, Paramètres, Analytics
         plans_data = [
-            ("plan-essentiel", "Essentiel Numérique", "Pour suivre l’actualité quotidienne sans publicité intrusive", 4, 39, False, ["Accès illimité à tous les articles et dossiers premium", "Lecture hors-ligne de vos articles favoris sur l’application", "Newsletter quotidienne « La Matinale » dès 7 h", "Participation aux commentaires des abonnés"]),
-            ("plan-integral", "Intégral & Archives", "Pour les lecteurs exigeants, chercheurs et professionnels", 8, 79, True, ["Tout le forfait Essentiel Numérique inclus", "Accès complet aux archives et rapports PDF téléchargeables", "Mode écoute audio intégral sur tous les grands formats", "Invitations prioritaires aux conférences et webinaires de la rédaction", "Partage de 5 articles abonnés par mois avec vos proches"]),
-            ("plan-soutien", "Mécène & Indépendance", "Pour soutenir durablement le journalisme d’investigation", 15, 149, False, ["Tout le forfait Intégral & Archives inclus", "Deux comptes offerts pour votre entourage ou des étudiants", "Lettre mensuelle confidentielle du comité de rédaction", "Mention de remerciement (optionnelle) dans le rapport annuel de transparence"]),
+            ("plan-essentiel", "Essentiel Numérique", "Pour suivre l’actualité quotidienne sans publicité intrusive", 500, 5000, False, ["Accès illimité à tous les articles et dossiers premium", "Lecture hors-ligne de vos articles favoris sur l’application", "Newsletter quotidienne « La Matinale » dès 7 h", "Participation aux commentaires des abonnés"]),
+            ("plan-integral", "Intégral & Archives", "Pour les lecteurs exigeants, chercheurs et professionnels", 1000, 10000, True, ["Tout le forfait Essentiel Numérique inclus", "Accès complet aux archives et rapports PDF téléchargeables", "Mode écoute audio intégral sur tous les grands formats", "Invitations prioritaires aux conférences et webinaires de la rédaction", "Partage de 5 articles abonnés par mois avec vos proches"]),
+            ("plan-soutien", "Mécène & Indépendance", "Pour soutenir durablement le journalisme d’investigation", 2000, 20000, False, ["Tout le forfait Intégral & Archives inclus", "Deux comptes offerts pour votre entourage ou des étudiants", "Lettre mensuelle confidentielle du comité de rédaction", "Mention de remerciement (optionnelle) dans le rapport annuel de transparence"]),
         ]
         for pid, name, tag, mprice, aprice, hl, feats in plans_data:
             SubscriptionPlan.objects.update_or_create(id=pid, defaults={"name": name, "tagline": tag, "monthly_price": mprice, "annual_price": aprice, "highlighted": hl, "features": feats})
 
         for adv_name, title, placement, cta, tag, imp, clicks, budget in [
-            ("Éditions de la Courbe", "Collection Essais d’Automne — Les nouveaux penseurs de la ville", "banniere_haut", "Découvrir le catalogue", "Disponible en librairie indépendante et au format numérique.", 184200, 3410, 4800),
-            ("Crédit Coopératif Atlantique", "Financez la rénovation énergétique de vos locaux associatifs", "rectangle_sidebar", "Simuler un prêt vert", "Taux bonifié pour les collectivités, PME et coopératives.", 112500, 2180, 3600),
-            ("Fondation Patrimoine & Climat", "Appel à mécénat : restaurer les vergers et haies bocagères", "native_accueil", "Soutenir un projet local", "Contenu partenaire identifié — 100 % affecté aux communes rurales.", 96400, 1890, 2900),
+            ("Éditions de la Courbe", "Collection Essais d’Automne — Les nouveaux penseurs de la ville", "banniere_haut", "Découvrir le catalogue", "Disponible en librairie indépendante et au format numérique.", 184200, 3410, 48000),
+            ("Crédit Coopératif Atlantique", "Financez la rénovation énergétique de vos locaux associatifs", "rectangle_sidebar", "Simuler un prêt vert", "Taux bonifié pour les collectivités, PME et coopératives.", 112500, 2180, 36000),
+            ("Fondation Patrimoine & Climat", "Appel à mécénat : restaurer les vergers et haies bocagères", "native_accueil", "Soutenir un projet local", "Contenu partenaire identifié — 100 % affecté aux communes rurales.", 96400, 1890, 29000),
         ]:
             adv, _ = Advertiser.objects.get_or_create(name=adv_name)
             AdCampaign.objects.get_or_create(

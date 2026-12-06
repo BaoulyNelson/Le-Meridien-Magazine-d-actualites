@@ -202,14 +202,15 @@ def test_cms_subscription_plans_dynamic_crud_and_permissions(login_as, user_fact
     assert pub.status_code == 200
     assert any(p["id"] == plan_id and p["monthly_price"] == 3.5 for p in pub.data["plans"])
 
-    # Modification dynamique
+    # Modification dynamique (montant HTG > 10 000 pris en charge)
     patched = admin_client.patch(
         f"/api/v1/cms/subscription-plans/{plan_id}/",
-        {"monthly_price": 4.9, "highlighted": False},
+        {"monthly_price": 1500, "annual_price": 15000, "highlighted": False},
         format="json",
     )
     assert patched.status_code == 200
-    assert patched.data["monthly_price"] == 4.9
+    assert patched.data["monthly_price"] == 1500
+    assert patched.data["annual_price"] == 15000
     assert patched.data["highlighted"] is False
 
     # Souscription d'un lecteur bloque la suppression (409)

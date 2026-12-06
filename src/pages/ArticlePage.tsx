@@ -80,7 +80,7 @@ export const ArticlePage: React.FC = () => {
     );
     const formattedPrice = formatNumberFr(minPrice, language);
     if (language === "en")
-      return `Explore plans from HTG${formattedPrice}/month`;
+      return `Explore plans from ${formattedPrice} HTG/month`;
     if (language === "es") return `Ver planes desde ${formattedPrice} HTG/mes`;
     if (language === "ht")
       return `Dekouvri plan nou yo apati ${formattedPrice} HTG/mwa`;

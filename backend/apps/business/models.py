@@ -11,8 +11,8 @@ class SubscriptionPlan(models.Model):
     id = models.CharField(primary_key=True, max_length=40)
     name = models.CharField(max_length=120)
     tagline = models.CharField(max_length=240)
-    monthly_price = models.DecimalField(max_digits=6, decimal_places=2)
-    annual_price = models.DecimalField(max_digits=6, decimal_places=2)
+    monthly_price = models.DecimalField(max_digits=10, decimal_places=2)
+    annual_price = models.DecimalField(max_digits=10, decimal_places=2)
     features = models.JSONField(default=list)
     highlighted = models.BooleanField(default=False)
 

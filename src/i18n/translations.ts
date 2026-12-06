@@ -291,7 +291,7 @@ export const FR_TEXTS_BASE = {
     paywallTitle: "Cet article est réservé aux abonnés",
     paywallDescription:
       "Soutenez un journalisme d’enquête indépendant, sans publicité intrusive, et accédez à l’intégralité de nos dossiers et archives.",
-    paywallCta: "Découvrir nos formules dès 4 HTG/mois",
+    paywallCta: "Découvrir nos formules dès 500 HTG/mois",
     paywallLoginCta: "Déjà abonné ? Se connecter",
     commentsTitle: "Commentaires des lecteurs",
     yourCommentLabel: "Votre commentaire",
@@ -381,8 +381,15 @@ export const FR_TEXTS_BASE = {
   institutional: {
     aboutPageTitle: "À propos et équipe",
     aboutTitlePrefix: "À propos de",
-    aboutLead:
-      "Plateforme éditoriale indépendante dédiée au journalisme d’enquête, à la vérification des sources et à l’analyse approfondie.",
+    aboutDescriptionLabel: "Description",
+    aboutParagraphs: [
+      "Bienvenue sur PROVIDENCE MÉDIA une chaîne dédiée à la promotion de valeurs humaines, sociales et culturelles.",
+      "Notre première mission c'est de former et informer, à travers nos contenus, nous partageons des valeurs intellectuelles originaux, des réflexions basées sur la Parole de Dieu, ainsi que des actions et initiatives à caractère social et culturel, visant à encourager la paix, la solidarité, le respect et l’amour du prochain.",
+      "PROVIDENCE MÉDIA met également en lumière des activités communautaires, éducatives et culturelles qui contribuent au développement personnel et collectif, tout en renforçant la foi et la conscience sociale dans notre société.",
+      "Chaque vidéo est conçue avec soin, portée par une intervention personnelle, une narration authentique et un message inspirant, afin d’édifier les cœurs, d’éveiller les consciences et d’apporter l’espérance dans la vie quotidienne.",
+    ],
+    aboutSubscribeLine: "Abonnez-vous pour ne rien manquer !",
+    aboutWhatsappLabel: "Contactez nous par WhatsApp au numéro :",
     teamHeading: "L’équipe rédactionnelle",
     charterPageTitle: "Charte éditoriale et éthique",
     charterDesc: "Nos engagements déontologiques.",
@@ -888,7 +895,7 @@ export const EN_TEXTS: AppTexts = {
     paywallTitle: "This article is reserved for subscribers",
     paywallDescription:
       "Support independent investigative journalism without intrusive ads and unlock full access to all reports and archives.",
-    paywallCta: "Explore plans from HTG4/month",
+    paywallCta: "Explore plans from 500 HTG/month",
     paywallLoginCta: "Already subscribed? Sign in",
     commentsTitle: "Reader comments",
     yourCommentLabel: "Your comment",
@@ -977,8 +984,15 @@ export const EN_TEXTS: AppTexts = {
   institutional: {
     aboutPageTitle: "About & Newsroom",
     aboutTitlePrefix: "About",
-    aboutLead:
-      "An independent publishing platform dedicated to investigative journalism, source verification, and in-depth analysis.",
+    aboutDescriptionLabel: "Description",
+    aboutParagraphs: [
+      "Welcome to PROVIDENCE MÉDIA, a channel dedicated to promoting human, social, and cultural values.",
+      "Our primary mission is to educate and inform: through our content, we share original intellectual insights, reflections rooted in the Word of God, as well as social and cultural initiatives aimed at encouraging peace, solidarity, respect, and love for one's neighbor.",
+      "PROVIDENCE MÉDIA also highlights community, educational, and cultural activities that contribute to personal and collective development, while strengthening faith and social awareness in our society.",
+      "Every video is crafted with care, carried by personal commentary, authentic narration, and an inspiring message to uplift hearts, awaken consciences, and bring hope into daily life.",
+    ],
+    aboutSubscribeLine: "Subscribe so you don't miss anything!",
+    aboutWhatsappLabel: "Contact us via WhatsApp at:",
     teamHeading: "Editorial team",
     charterPageTitle: "Editorial Charter & Ethics",
     charterDesc: "Our journalistic ethics commitments.",
@@ -1475,7 +1489,7 @@ export const ES_TEXTS: AppTexts = {
     paywallTitle: "Artículo reservado para suscriptores",
     paywallDescription:
       "Apoya el periodismo independiente sin publicidad intrusiva y accede a todos los reportajes y archivos.",
-    paywallCta: "Ver planes desde 4 HTG/mes",
+    paywallCta: "Ver planes desde 500 HTG/mes",
     paywallLoginCta: "¿Ya eres suscriptor? Inicia sesión",
     commentsTitle: "Comentarios de lectores",
     yourCommentLabel: "Tu comentario",
@@ -1564,8 +1578,15 @@ export const ES_TEXTS: AppTexts = {
   institutional: {
     aboutPageTitle: "Acerca de y equipo",
     aboutTitlePrefix: "Acerca de",
-    aboutLead:
-      "Plataforma editorial independiente dedicada al periodismo de investigación, la verificación de fuentes y el análisis en profundidad.",
+    aboutDescriptionLabel: "Descripción",
+    aboutParagraphs: [
+      "Bienvenido a PROVIDENCE MÉDIA, un canal dedicado a la promoción de los valores humanos, sociales y culturales.",
+      "Nuestra primera misión es formar e informar: a través de nuestros contenidos, compartimos valores intelectuales originales, reflexiones basadas en la Palabra de Dios, así como acciones e iniciativas de carácter social y cultural destinadas a fomentar la paz, la solidaridad, el respeto y el amor al prójimo.",
+      "PROVIDENCE MÉDIA también destaca actividades comunitarias, educativas y culturales que contribuyen al desarrollo personal y colectivo, fortaleciendo al mismo tiempo la fe y la conciencia social en nuestra sociedad.",
+      "Cada video está concebido con esmero, guiado por una intervención personal, una narración auténtica y un mensaje inspirador, para edificar los corazones, despertar las conciencias y llevar esperanza a la vida cotidiana.",
+    ],
+    aboutSubscribeLine: "¡Suscríbete para no perderte nada!",
+    aboutWhatsappLabel: "Contáctanos por WhatsApp al número:",
     teamHeading: "Equipo editorial",
     charterPageTitle: "Carta editorial y ética",
     charterDesc: "Nuestros compromisos deontológicos.",
@@ -2064,7 +2085,7 @@ export const HT_TEXTS: AppTexts = {
     paywallTitle: "Atik sa a rezève pou abòne yo",
     paywallDescription:
       "Sipòte jounalis ankèt endepandan san piblisite anmèdan epi jwenn aksè total ak tout dosye ak achiv nou yo.",
-    paywallCta: "Dekouvri plan nou yo apati 4 HTG/mwa",
+    paywallCta: "Dekouvri plan nou yo apati 500 HTG/mwa",
     paywallLoginCta: "Ou deja abòne ? Konekte",
     commentsTitle: "Kòmantè lektè yo",
     yourCommentLabel: "Kòmantè ou",
@@ -2153,8 +2174,15 @@ export const HT_TEXTS: AppTexts = {
   institutional: {
     aboutPageTitle: "Konsènan nou ak ekip la",
     aboutTitlePrefix: "Konsènan",
-    aboutLead:
-      "Platfòm editoryal endepandan ki dedye a jounalis ankèt, verifikasyon sous ak analiz pwofon.",
+    aboutDescriptionLabel: "Deskripsyon",
+    aboutParagraphs: [
+      "Byenveni sou PROVIDENCE MÉDIA, yon chèn ki dedye ak pwomosyon valè imen, sosyal ak kiltirèl.",
+      "Premye misyon nou se fòme ak enfòme : atravè kontni nou yo, nou pataje valè entelektyèl orijinal, refleksyon ki chita sou Pawòl Bondye a, ansanm ak aksyon epi inisyativ sosyal ak kiltirèl ki vize ankouraje lapè, solidarite, respè ak lanmou pou pwochen.",
+      "PROVIDENCE MÉDIA mete an valè tou aktivite kominotè, edikatif ak kiltirèl ki kontribye nan devlopman pèsonèl ak kolektif, toutpandan y ap ranfòse lafwa ak konsyans sosyal nan sosyete nou an.",
+      "Chak videyo fèt ak anpil swen, avèk yon entèvansyon pèsonèl, yon narasyon otantik ak yon mesaj ki bay enspirasyon, pou bati kè yo, reveye konsyans yo epi pote espwa nan lavi chak jou.",
+    ],
+    aboutSubscribeLine: "Abòne pou pa rate anyen !",
+    aboutWhatsappLabel: "Kontakte nou sou WhatsApp nan nimewo sa a :",
     teamHeading: "Ekip redaksyon an",
     charterPageTitle: "Chat editoryal ak etik",
     charterDesc: "Angajman deontolojik nou yo.",

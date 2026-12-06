@@ -715,7 +715,7 @@ export const DonationModal: React.FC = () => {
         .replace(/[\u2018\u2019]/g, "'")
         .replace(/[\u201c\u201d]/g, '"')
         .replace(/[\u2013\u2014]/g, "-")
-        .replace(/HTG/g, "EUR");
+        .replace(/€/g, "EUR");
 
     const resolvedDonor = donorName.trim() || "Donateur anonyme";
     const resolvedRef = receiptRef || generatedChannelRef;

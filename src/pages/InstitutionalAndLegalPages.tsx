@@ -17,30 +17,44 @@ import { JobOpeningItem } from '../types/editorial';
 
 export const AboutPage: React.FC = () => {
   const { journalists, settings, texts } = useEditorial();
-  const displaySlogan =
-    !settings.slogan ||
-    settings.slogan === "L'information vérifiée, le recul en plus." ||
-    settings.slogan === 'L’information vérifiée, le recul en plus.'
-      ? texts.brand.slogan
-      : settings.slogan;
-  const displayCoverage =
-    !settings.regionCoverage || settings.regionCoverage === 'Couverture internationale et régionale'
-      ? texts.brand.regionCoverage
-      : settings.regionCoverage;
 
   return (
     <main className="max-w-[1100px] mx-auto px-4 md:px-6 pt-8 space-y-10">
       <SeoHead
         title={`${texts.institutional.aboutPageTitle} — ${settings.magazineName}`}
-        description={`${texts.institutional.aboutTitlePrefix} ${settings.magazineName}.`}
+        description={texts.institutional.aboutParagraphs[0]}
       />
       <header className="pb-6 border-b-2 border-[#141413] dark:border-[#FAF8F4]">
         <h1 className="font-editorial text-4xl font-bold">
           {texts.institutional.aboutTitlePrefix} {settings.magazineName}
         </h1>
-        <p className="font-prose text-lg text-[#57534E] dark:text-[#9CA3AF] mt-3 max-w-3xl leading-relaxed">
-          {displaySlogan} {displayCoverage ? `(${displayCoverage})` : ''} — {texts.institutional.aboutLead}
-        </p>
+        <div className="mt-5 max-w-3xl space-y-4">
+          <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-[#B91C1C]">
+            {texts.institutional.aboutDescriptionLabel}
+          </h2>
+          {texts.institutional.aboutParagraphs.map((paragraph, idx) => (
+            <p
+              key={`about-p-${idx}`}
+              className="font-prose text-base md:text-lg text-[#57534E] dark:text-[#D1D5DB] leading-relaxed"
+            >
+              {paragraph}
+            </p>
+          ))}
+          <p className="font-prose text-base md:text-lg font-semibold text-[#141413] dark:text-[#FAF8F4]">
+            {texts.institutional.aboutSubscribeLine}
+          </p>
+          <p className="font-prose text-base text-[#57534E] dark:text-[#D1D5DB]">
+            {texts.institutional.aboutWhatsappLabel}{' '}
+            <a
+              href="https://wa.me/50931023864"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-[#102A43] dark:text-sky-300 underline underline-offset-4 hover:text-[#B91C1C]"
+            >
+              +509 31023864
+            </a>
+          </p>
+        </div>
       </header>
 
       <section>
