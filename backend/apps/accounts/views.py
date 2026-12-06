@@ -24,6 +24,7 @@ from apps.common.upload_validators import validate_and_rename_upload
 from apps.community.models import Comment, NewsletterSubscriber
 from apps.editorial.models import Article
 
+from .authentication import clear_auth_cookies, set_auth_cookies
 from .models import (
     ComptesSociaux,
     EmailVerificationToken,
@@ -89,34 +90,6 @@ def _error_response(code: str, message: str, status_code: int) -> Response:
         },
         status=status_code,
     )
-
-
-def set_auth_cookies(response: Response, refresh: RefreshToken) -> None:
-    access_max_age = int(settings.SIMPLE_JWT["ACCESS_TOKEN_LIFETIME"].total_seconds())
-    refresh_max_age = int(settings.SIMPLE_JWT["REFRESH_TOKEN_LIFETIME"].total_seconds())
-    cookie_kwargs = {
-        "httponly": True,
-        "secure": settings.JWT_COOKIE_SECURE,
-        "samesite": settings.JWT_COOKIE_SAMESITE,
-        "path": "/",
-    }
-    response.set_cookie(
-        settings.JWT_ACCESS_COOKIE_NAME,
-        str(refresh.access_token),
-        max_age=access_max_age,
-        **cookie_kwargs,
-    )
-    response.set_cookie(
-        settings.JWT_REFRESH_COOKIE_NAME,
-        str(refresh),
-        max_age=refresh_max_age,
-        **cookie_kwargs,
-    )
-
-
-def clear_auth_cookies(response: Response) -> None:
-    response.delete_cookie(settings.JWT_ACCESS_COOKIE_NAME, path="/")
-    response.delete_cookie(settings.JWT_REFRESH_COOKIE_NAME, path="/")
 
 
 def _check_user_google_eligibility(user: User, request, context_label: str) -> Response | None:
@@ -276,6 +249,14 @@ class RefreshCookieView(APIView):
     def post(self, request):
         raw_refresh = request.COOKIES.get(settings.JWT_REFRESH_COOKIE_NAME)
         if not raw_refresh:
+            raw_request = getattr(request, "_request", request)
+            session_user = getattr(raw_request, "user", None)
+            if session_user is not None and session_user.is_authenticated and session_user.is_active:
+                new_refresh = RefreshToken.for_user(session_user)
+                response = Response({"ok": True, "user": UserPublicSerializer(session_user).data})
+                set_auth_cookies(response, new_refresh)
+                get_token(request)
+                return response
             return _error_response(
                 "refresh_manquant",
                 "Session expirée, veuillez vous reconnecter.",
@@ -1142,7 +1123,11 @@ class MeView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        return Response(UserPublicSerializer(request.user).data)
+        response = Response(UserPublicSerializer(request.user).data)
+        if request.auth is None and request.user.is_active:
+            set_auth_cookies(response, RefreshToken.for_user(request.user))
+            get_token(request)
+        return response
 
     def patch(self, request):
         serializer = ProfileUpdateSerializer(data=request.data)

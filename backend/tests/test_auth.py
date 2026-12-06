@@ -375,3 +375,54 @@ def test_superuser_already_logged_in_accesses_django_admin_without_reauth(
     assert "/admin/login/" in after_logout["Location"]
 
 
+def test_django_admin_login_preserves_session_when_visiting_site(
+    csrf_client, user_factory, strong_password
+):
+    from django.conf import settings as dj_settings
+
+    superuser = user_factory(
+        "admin.viewsite@lemeridien.demo",
+        UserRole.ADMINISTRATEUR,
+        "Admin View Site",
+        is_superuser=True,
+        is_staff=True,
+    )
+
+    # Connexion directe via /admin/login/ (comme dans un onglet admin Django)
+    login_page = csrf_client.get("/admin/login/")
+    assert login_page.status_code == 200
+    admin_login_res = csrf_client.post(
+        "/admin/login/",
+        {"username": superuser.email, "password": strong_password, "next": "/admin/"},
+    )
+    assert admin_login_res.status_code == 302
+    assert dj_settings.JWT_ACCESS_COOKIE_NAME in admin_login_res.cookies
+    assert dj_settings.JWT_REFRESH_COOKIE_NAME in admin_login_res.cookies
+
+    # Clic sur « Voir le site » -> la SPA appelle /api/v1/auth/me/
+    me_res = csrf_client.get("/api/v1/auth/me/")
+    assert me_res.status_code == 200
+    assert me_res.data["email"] == superuser.email
+    assert me_res.data["is_superuser"] is True
+
+    # Même si les cookies JWT sont absents (sessionid seul), /auth/me/ garde l'utilisateur connecté et réémet les JWT
+    csrf_client.cookies.pop(dj_settings.JWT_ACCESS_COOKIE_NAME, None)
+    csrf_client.cookies.pop(dj_settings.JWT_REFRESH_COOKIE_NAME, None)
+    me_fallback = csrf_client.get("/api/v1/auth/me/")
+    assert me_fallback.status_code == 200
+    assert me_fallback.data["email"] == superuser.email
+    assert dj_settings.JWT_ACCESS_COOKIE_NAME in me_fallback.cookies
+    assert dj_settings.JWT_REFRESH_COOKIE_NAME in me_fallback.cookies
+
+    # Déconnexion depuis /admin/logout/ -> déconnecte aussi côté site/API
+    csrf_client.get("/admin/")
+    admin_logout = csrf_client.post(
+        "/admin/logout/",
+        HTTP_X_CSRFTOKEN=csrf_client.cookies["csrftoken"].value,
+    )
+    assert admin_logout.status_code in (200, 302)
+    after_admin_logout = csrf_client.get("/api/v1/auth/me/")
+    assert after_admin_logout.status_code == 401
+
+
+
