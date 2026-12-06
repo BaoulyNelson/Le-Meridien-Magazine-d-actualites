@@ -78,11 +78,12 @@ define(['./workbox-8d0d8005'], (function (workbox) { 'use strict';
    */
   workbox.precacheAndRoute([{
     "url": "index.html",
-    "revision": "0.tav09tr688"
+    "revision": "0.09votf6q95o"
   }], {});
   workbox.cleanupOutdatedCaches();
   workbox.registerRoute(new workbox.NavigationRoute(workbox.createHandlerBoundToURL("index.html"), {
-    allowlist: [/^\/$/]
+    allowlist: [/^\/$/],
+    denylist: [/^\/api/, /^\/admin/, /^\/static\/admin/, /^\/media/, /^\/health/, /^\/sitemap\.xml$/, /^\/robots\.txt$/, /^\/rss\.xml$/]
   }));
   workbox.registerRoute(/\/api\/v1\/reader\/favorites\/.*/i, new workbox.NetworkFirst({
     "cacheName": "meridien-favorites-offline-cache",

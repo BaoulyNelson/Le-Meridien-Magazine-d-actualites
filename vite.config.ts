@@ -55,7 +55,7 @@ export default defineConfig(() => {
           navigateFallbackDenylist: [
             /^\/api/,
             /^\/admin/,
-            /^\/static/,
+            /^\/static\/admin/,
             /^\/media/,
             /^\/health/,
             /^\/sitemap\.xml$/,
@@ -201,7 +201,7 @@ export default defineConfig(() => {
           target: process.env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:8000',
           changeOrigin: true,
         },
-        '/static': {
+        '/static/admin': {
           target: process.env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:8000',
           changeOrigin: true,
         },
