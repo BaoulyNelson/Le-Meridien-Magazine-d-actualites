@@ -7,6 +7,7 @@ import {
   BarChart3,
   Calendar,
   CreditCard,
+  ExternalLink,
   FileText,
   Film,
   FolderKanban,
@@ -22,11 +23,13 @@ import {
   Plus,
   Radio,
   Settings,
+  ShieldCheck,
   Tags,
   Users,
   UserCheck,
   X,
 } from 'lucide-react';
+import { API_BASE_URL } from '../../api/client';
 import { LogoutConfirmModal } from '../../components/common/LogoutConfirmModal';
 import { SeoHead } from '../../components/common/SeoHead';
 import { useEditorial } from '../../context/EditorialContext';
@@ -182,6 +185,17 @@ export const CmsShell: React.FC = () => {
 
   const hasSafeLogo = Boolean(settings.logoUrl && /^(https?:\/\/|\/)/i.test(settings.logoUrl));
 
+  const djangoAdminUrl = useMemo(() => {
+    if (/^https?:\/\//i.test(API_BASE_URL)) {
+      try {
+        return `${new URL(API_BASE_URL).origin}/admin/`;
+      } catch {
+        return '/admin/';
+      }
+    }
+    return '/admin/';
+  }, []);
+
   const renderSidebarInner = (onAfterSelect?: () => void) => (
     <>
       <div>
@@ -281,6 +295,24 @@ export const CmsShell: React.FC = () => {
               );
             })}
         </nav>
+
+        {authUser?.isSuperuser && (
+          <div className="mt-3 pt-3 border-t border-[#E2DDD3] dark:border-[#262C36]">
+            <a
+              href={djangoAdminUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={onAfterSelect}
+              className="w-full flex items-center justify-between gap-2 px-3 py-2 text-xs font-semibold text-[#102A43] dark:text-sky-300 bg-[#EFECE5]/70 dark:bg-[#1B2028] border border-[#D6CEBE] dark:border-[#2C333F] hover:bg-[#EFECE5] dark:hover:bg-[#232A35] transition-colors"
+            >
+              <span className="inline-flex items-center gap-2.5 min-w-0">
+                <ShieldCheck className="w-4 h-4 shrink-0 text-[#B91C1C] dark:text-red-400" />
+                <span className="truncate">{texts.cms.djangoAdmin}</span>
+              </span>
+              <ExternalLink className="w-3.5 h-3.5 shrink-0 opacity-75" />
+            </a>
+          </div>
+        )}
       </div>
 
       <div className="pt-4 mt-4 border-t border-[#E2DDD3] dark:border-[#262C36] flex items-center justify-between gap-2 shrink-0">

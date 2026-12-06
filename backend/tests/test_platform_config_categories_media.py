@@ -241,3 +241,23 @@ def test_site_settings_supports_haitian_creole_and_rejects_unknown_language(logi
     assert pub_res.status_code == 200
     assert pub_res.data["settings"]["default_language"] == "ht"
     assert "ht" in pub_res.data["settings"]["supported_languages"]
+
+
+def test_django_admin_displays_configured_site_logo_and_tab_icon(login_as, user_factory, csrf_client):
+    from apps.business.models import SiteSettings
+
+    SiteSettings.objects.update_or_create(
+        id=1,
+        defaults={
+            "magazine_name": "PROVIDENCE MÉDIA",
+            "logo_url": "/media/uploads/logo-providence.png",
+            "favicon_url": "/media/uploads/favicon-providence.png",
+        },
+    )
+    res = csrf_client.get("/admin/login/")
+    assert res.status_code == 200
+    html = res.content.decode("utf-8")
+    assert '<link rel="icon" href="/media/uploads/logo-providence.png">' in html
+    assert 'src="/media/uploads/logo-providence.png"' in html
+    assert "PROVIDENCE MÉDIA — Administration" in html
+

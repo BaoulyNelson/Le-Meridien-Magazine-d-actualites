@@ -300,3 +300,29 @@ def test_profile_avatar_upload_validation_and_delete(csrf_client, user_factory, 
     del_res = client.delete("/api/v1/auth/me/avatar/")
     assert del_res.status_code == 200
     assert del_res.data["avatar_url"] == ""
+
+
+def test_me_exposes_read_only_is_superuser_flag(login_as, user_factory):
+    regular_admin = user_factory("reg.admin@lemeridien.demo", UserRole.ADMINISTRATEUR, "Admin Simple")
+    reg_client = login_as(regular_admin)
+    reg_me = reg_client.get("/api/v1/auth/me/")
+    assert reg_me.status_code == 200
+    assert reg_me.data["is_superuser"] is False
+
+    # Tentative d'auto-élévation via PATCH /me/ ignorée
+    patch_res = reg_client.patch(
+        "/api/v1/auth/me/",
+        {"full_name": "Admin Simple", "is_superuser": True},
+        format="json",
+    )
+    assert patch_res.status_code == 200
+    regular_admin.refresh_from_db()
+    assert regular_admin.is_superuser is False
+    assert patch_res.data["is_superuser"] is False
+
+    superuser = user_factory("super@lemeridien.demo", UserRole.ADMINISTRATEUR, "Superuser", is_superuser=True)
+    super_client = login_as(superuser)
+    super_me = super_client.get("/api/v1/auth/me/")
+    assert super_me.status_code == 200
+    assert super_me.data["is_superuser"] is True
+

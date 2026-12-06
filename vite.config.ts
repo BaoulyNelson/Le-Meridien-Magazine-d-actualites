@@ -52,6 +52,16 @@ export default defineConfig(() => {
         },
         workbox: {
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+          navigateFallbackDenylist: [
+            /^\/api/,
+            /^\/admin/,
+            /^\/static/,
+            /^\/media/,
+            /^\/health/,
+            /^\/sitemap\.xml$/,
+            /^\/robots\.txt$/,
+            /^\/rss\.xml$/,
+          ],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,woff,woff2}'],
           runtimeCaching: [
             {
@@ -184,6 +194,14 @@ export default defineConfig(() => {
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
       proxy: {
         '/api': {
+          target: process.env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:8000',
+          changeOrigin: true,
+        },
+        '/admin': {
+          target: process.env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:8000',
+          changeOrigin: true,
+        },
+        '/static': {
           target: process.env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:8000',
           changeOrigin: true,
         },

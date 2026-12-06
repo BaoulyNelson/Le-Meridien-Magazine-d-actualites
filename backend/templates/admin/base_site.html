@@ -1,0 +1,52 @@
+{% extends "admin/base.html" %}
+{% load i18n %}
+
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_branding.magazine_name }}{% endblock %}
+
+{% block extrahead %}
+{{ block.super }}
+<link rel="icon" href="{{ site_branding.tab_icon_url }}">
+<link rel="apple-touch-icon" href="{{ site_branding.apple_icon_url }}">
+<style>
+  #header {
+    background: #102A43;
+    color: #FAF8F4;
+  }
+  #site-name a {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    color: #FAF8F4;
+    font-weight: 700;
+    text-decoration: none;
+  }
+  #site-name .site-admin-logo {
+    height: 28px;
+    width: auto;
+    max-width: 140px;
+    object-fit: contain;
+    background: #FAF8F4;
+    padding: 2px 4px;
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+</style>
+{% endblock %}
+
+{% block branding %}
+<div id="site-name">
+  <a href="{% url 'admin:index' %}">
+    <img
+      src="{{ site_branding.logo_url|default:site_branding.tab_icon_url }}"
+      alt="{{ site_branding.magazine_name }}"
+      class="site-admin-logo"
+    >
+    <span>{{ site_branding.magazine_name }} — Administration</span>
+  </a>
+</div>
+{% if user.is_anonymous %}
+  {% include "admin/color_theme_toggle.html" %}
+{% endif %}
+{% endblock %}
+
+{% block nav-global %}{% endblock %}

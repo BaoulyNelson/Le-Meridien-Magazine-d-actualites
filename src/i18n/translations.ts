@@ -699,6 +699,7 @@ export const FR_TEXTS_BASE = {
     signInAccount: "Se connecter à mon compte",
     restrictedHeading: "Accès réservé à la rédaction",
     restrictedChecking: "Vérification des droits rédactionnels...",
+    djangoAdmin: "Administration Django",
     modules: {
       dashboard: "Tableau de bord",
       articles: "Articles",
@@ -1294,6 +1295,7 @@ export const EN_TEXTS: AppTexts = {
     signInAccount: "Sign in to my account",
     restrictedHeading: "Newsroom access restricted",
     restrictedChecking: "Verifying editorial permissions...",
+    djangoAdmin: "Django Admin",
     modules: {
       dashboard: "Dashboard",
       articles: "Articles",
@@ -1890,6 +1892,7 @@ export const ES_TEXTS: AppTexts = {
     signInAccount: "Iniciar sesión",
     restrictedHeading: "Acceso reservado a redacción",
     restrictedChecking: "Verificando permisos editoriales...",
+    djangoAdmin: "Administración Django",
     modules: {
       dashboard: "Panel general",
       articles: "Artículos",
@@ -2484,6 +2487,7 @@ export const HT_TEXTS: AppTexts = {
     signInAccount: "Konekte ak kont mwen",
     restrictedHeading: "Aksè rezève pou redaksyon an",
     restrictedChecking: "Verifikasyon dwa redaksyon yo...",
+    djangoAdmin: "Administrasyon Django",
     modules: {
       dashboard: "Tablo bò",
       articles: "Atik yo",

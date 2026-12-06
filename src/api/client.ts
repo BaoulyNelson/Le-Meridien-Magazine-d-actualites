@@ -249,6 +249,7 @@ export function mapAuthUser(raw: Record<string, any>): AuthUser {
     fullName: String(raw.full_name || ''),
     avatarUrl: String(raw.avatar_url || ''),
     role: (raw.role || 'lecteur') as UserRoleId,
+    isSuperuser: Boolean(raw.is_superuser),
     allowGoogleLogin: Boolean(raw.allow_google_login),
     emailVerified: Boolean(raw.email_verified),
     hasPassword: raw.has_password !== undefined ? Boolean(raw.has_password) : true,

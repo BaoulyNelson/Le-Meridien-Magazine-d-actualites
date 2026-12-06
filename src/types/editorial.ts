@@ -63,6 +63,7 @@ export interface AuthUser {
   fullName: string;
   avatarUrl?: string;
   role: UserRoleId;
+  isSuperuser: boolean;
   allowGoogleLogin: boolean;
   emailVerified: boolean;
   hasPassword: boolean;

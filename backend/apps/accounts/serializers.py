@@ -58,6 +58,7 @@ class UserPublicSerializer(serializers.ModelSerializer):
             "full_name",
             "avatar_url",
             "role",
+            "is_superuser",
             "allow_google_login",
             "email_verified",
             "has_password",
@@ -72,6 +73,7 @@ class UserPublicSerializer(serializers.ModelSerializer):
         read_only_fields = [
             "id",
             "role",
+            "is_superuser",
             "allow_google_login",
             "email_verified",
             "created_at",
