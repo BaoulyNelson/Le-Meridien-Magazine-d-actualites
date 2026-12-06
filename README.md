@@ -79,7 +79,7 @@ Le back-office `/redaction` et l’API appliquent 9 rôles distincts vérifiés 
 ### Racines (`.env.example` → `.env`)
 - `GEMINI_API_KEY` *(optionnel)* : clé serveur si des appels Gemini sont activés ultérieurement.
 - `APP_URL` : URL publique de l’application.
-- `VITE_API_PROXY_TARGET` *(dev uniquement, défaut `http://127.0.0.1:8000`)* : cible du proxy Vite pour `/api`, `/media`, `/robots.txt`, `/sitemap.xml`, `/rss.xml`, `/health`.
+- `VITE_API_PROXY_TARGET` *(dev uniquement, défaut `http://127.0.0.1:8001`)* : cible du proxy Vite pour `/api`, `/media`, `/robots.txt`, `/sitemap.xml`, `/rss.xml`, `/health`.
 
 ### Backend (`backend/.env.example` → `backend/.env`)
 - `DJANGO_SECRET_KEY` : clé secrète robuste (≥ 50 caractères aléatoires en production).
@@ -104,19 +104,19 @@ export DJANGO_SETTINGS_MODULE=config.settings.dev
 export USE_SQLITE_DEV=true
 python manage.py migrate
 python manage.py seed_demo
-python manage.py runserver 8000
+python manage.py runserver 8001
 ```
 
 > `seed_demo` crée 42 articles, les rubriques, dossiers, offres d’emploi, le Chiffre du jour et les 9 comptes de démonstration en générant des mots de passe aléatoires affichés une seule fois dans le terminal.
 
-### 2. Frontend React + Vite (port 3000)
+### 2. Frontend React + Vite (port 3001)
 
 ```bash
 npm install
 npm run dev
 ```
 
-L’application est accessible sur `http://localhost:3000`.
+L’application est accessible sur `http://localhost:3001`.
 
 ---
 

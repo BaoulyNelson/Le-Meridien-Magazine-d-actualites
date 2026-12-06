@@ -194,35 +194,35 @@ export default defineConfig(() => {
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
       proxy: {
         '/api': {
-          target: process.env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:8000',
+          target: process.env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:8001',
           changeOrigin: true,
         },
         '/admin': {
-          target: process.env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:8000',
+          target: process.env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:8001',
           changeOrigin: true,
         },
         '/static/admin': {
-          target: process.env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:8000',
+          target: process.env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:8001',
           changeOrigin: true,
         },
         '/media': {
-          target: process.env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:8000',
+          target: process.env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:8001',
           changeOrigin: true,
         },
         '/sitemap.xml': {
-          target: process.env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:8000',
+          target: process.env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:8001',
           changeOrigin: true,
         },
         '/robots.txt': {
-          target: process.env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:8000',
+          target: process.env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:8001',
           changeOrigin: true,
         },
         '/rss.xml': {
-          target: process.env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:8000',
+          target: process.env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:8001',
           changeOrigin: true,
         },
         '/health': {
-          target: process.env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:8000',
+          target: process.env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:8001',
           changeOrigin: true,
         },
       },
