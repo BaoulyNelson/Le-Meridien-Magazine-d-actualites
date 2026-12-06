@@ -81,7 +81,7 @@ export const ArticleCard: React.FC<{
   if (variant === 'horizontal') {
     return (
       <article className="py-4 border-b border-[#E2DDD3] dark:border-[#262C36] grid grid-cols-12 gap-4 items-start group">
-        <div className={showImage ? 'col-span-8' : 'col-span-12'}>
+        <div className={showImage ? 'col-span-8 min-w-0' : 'col-span-12 min-w-0'}>
           <div className="flex flex-wrap items-center gap-2 text-xs text-[#57534E] dark:text-[#9CA3AF]">
             <span className="uppercase tracking-wider font-semibold text-[#102A43] dark:text-sky-300">
               {translateCategoryName(article.category, category?.name || article.category, language)}
@@ -230,7 +230,7 @@ export const HeroStory: React.FC<{ article: Article }> = ({ article }) => {
       </div>
 
       <Link to={`/article/${article.slug}`} className="block mt-2">
-        <h1 className="font-editorial text-3xl md:text-4xl lg:text-[2.65rem] font-bold leading-[1.12] tracking-tight group-hover:text-[#B91C1C] dark:group-hover:text-red-400 transition-colors">
+        <h1 className="font-editorial text-3xl md:text-4xl lg:text-[2.65rem] font-bold leading-[1.12] tracking-tight break-words group-hover:text-[#B91C1C] dark:group-hover:text-red-400 transition-colors">
           {article.title}
         </h1>
       </Link>

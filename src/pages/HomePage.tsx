@@ -114,7 +114,7 @@ export const HomePage: React.FC = () => {
   };
 
   return (
-    <main className="max-w-[1280px] mx-auto px-4 md:px-6 pt-6 md:pt-8 space-y-14">
+    <main className="w-full max-w-[1280px] mx-auto px-4 md:px-6 pt-6 md:pt-8 space-y-14">
       <SeoHead
         title={`${settings.magazineName} — ${settings.slogan}`}
         description={settings.seoGlobalDescription}
@@ -129,10 +129,10 @@ export const HomePage: React.FC = () => {
       {/* 1. GRANDE UNE + 3 SOUS-UNES */}
       {heroArticle && (
         <section aria-label={texts.home.featuredAria} className="grid grid-cols-1 lg:grid-cols-12 gap-8 pb-10 border-b border-[#E2DDD3] dark:border-[#262C36]">
-          <div className="lg:col-span-8">
+          <div className="lg:col-span-8 min-w-0">
             <HeroStory article={heroArticle} />
           </div>
-          <div className="lg:col-span-4 lg:border-l lg:border-[#E2DDD3] lg:dark:border-[#262C36] lg:pl-8 flex flex-col justify-between">
+          <div className="lg:col-span-4 min-w-0 lg:border-l lg:border-[#E2DDD3] lg:dark:border-[#262C36] lg:pl-8 flex flex-col justify-between">
             <div>
               <h2 className="text-xs uppercase tracking-[0.18em] font-semibold text-[#57534E] dark:text-[#9CA3AF] pb-3 border-b border-[#E2DDD3] dark:border-[#262C36]">
                 {texts.home.alsoFollow}
@@ -155,10 +155,10 @@ export const HomePage: React.FC = () => {
       {/* 2 & 3. DERNIÈRES ACTUALITÉS + LES PLUS LUS + À NE PAS MANQUER */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-10 pb-10 border-b border-[#E2DDD3] dark:border-[#262C36]">
         {/* Colonne flux chronologique */}
-        <div className="lg:col-span-7">
+        <div className="lg:col-span-7 min-w-0">
           <div className="flex items-center justify-between pb-3 border-b-2 border-[#141413] dark:border-[#FAF8F4] mb-4">
             <h2 className="font-editorial text-2xl font-bold">{texts.home.latestTitle}</h2>
-            <Link to="/recherche" className="text-xs font-medium uppercase tracking-wider hover:underline">
+            <Link to="/recherche" className="text-xs font-medium uppercase tracking-wider hover:underline shrink-0">
               {texts.home.seeAll}
             </Link>
           </div>
@@ -170,7 +170,7 @@ export const HomePage: React.FC = () => {
         </div>
 
         {/* Colonne Les plus lus + À ne pas manquer + Publicité */}
-        <div className="lg:col-span-5 space-y-10">
+        <div className="lg:col-span-5 min-w-0 space-y-10">
           <div>
             <h2 className="font-editorial text-2xl font-bold pb-3 border-b-2 border-[#141413] dark:border-[#FAF8F4] mb-4">
               {texts.home.mostReadTitle}
@@ -271,8 +271,8 @@ export const HomePage: React.FC = () => {
 
           return (
             <div key={cat.slug} className="pt-2">
-              <div className="flex items-baseline justify-between pb-2 border-b-2 border-[#141413] dark:border-[#FAF8F4] mb-6">
-                <div className="flex items-baseline gap-4">
+              <div className="flex flex-wrap items-baseline justify-between gap-2 pb-2 border-b-2 border-[#141413] dark:border-[#FAF8F4] mb-6">
+                <div className="flex items-baseline gap-4 min-w-0">
                   <h2 className="font-editorial text-2xl font-bold">
                     {translateCategoryName(cat.slug, cat.name, language)}
                   </h2>
@@ -282,7 +282,7 @@ export const HomePage: React.FC = () => {
                 </div>
                 <Link
                   to={`/rubrique/${cat.slug}`}
-                  className="inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-wider hover:text-[#B91C1C]"
+                  className="inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-wider hover:text-[#B91C1C] shrink-0"
                 >
                   <span>
                     {texts.home.allInCategoryPrefix}{' '}
@@ -295,10 +295,10 @@ export const HomePage: React.FC = () => {
               {idx % 2 === 0 ? (
                 /* Mise en page asymétrique 1 vedette + 3 cartes */
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
-                  <div className="md:col-span-5">
+                  <div className="md:col-span-5 min-w-0">
                     <ArticleCard article={catArticles[0]} />
                   </div>
-                  <div className="md:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-6">
+                  <div className="md:col-span-7 min-w-0 grid grid-cols-1 sm:grid-cols-2 gap-6">
                     {catArticles.slice(1, 4).map((art) => (
                       <ArticleCard key={art.id} article={art} showImage={false} />
                     ))}
@@ -321,7 +321,7 @@ export const HomePage: React.FC = () => {
       <section className="space-y-12 pb-10 border-b border-[#E2DDD3] dark:border-[#262C36]">
         {/* Carrousel Vidéos */}
         <div>
-          <div className="flex items-center justify-between pb-3 border-b-2 border-[#141413] dark:border-[#FAF8F4] mb-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b-2 border-[#141413] dark:border-[#FAF8F4] mb-6">
             <h2 className="font-editorial text-2xl font-bold">{texts.home.videosTitle}</h2>
             <div className="flex items-center gap-2">
               <button
@@ -373,7 +373,7 @@ export const HomePage: React.FC = () => {
 
         {/* Podcasts + Galeries */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          <div className="lg:col-span-6">
+          <div className="lg:col-span-6 min-w-0">
             <div className="flex items-center justify-between pb-3 border-b border-[#E2DDD3] dark:border-[#262C36] mb-4">
               <h2 className="font-editorial text-2xl font-bold flex items-center gap-2">
                 <Headphones className="w-5 h-5 text-[#102A43] dark:text-sky-300" />
@@ -410,7 +410,7 @@ export const HomePage: React.FC = () => {
             </div>
           </div>
 
-          <div className="lg:col-span-6">
+          <div className="lg:col-span-6 min-w-0">
             <div className="flex items-center justify-between pb-3 border-b border-[#E2DDD3] dark:border-[#262C36] mb-4">
               <h2 className="font-editorial text-2xl font-bold">{texts.home.galleriesTitle}</h2>
               <Link to="/galeries" className="text-xs font-semibold uppercase tracking-wider hover:underline">
@@ -540,7 +540,7 @@ export const HomePage: React.FC = () => {
       {/* 10 & 11. AGENDA, BRÈVES, CHIFFRE DU JOUR (INFOGRAPHIE) & PUBLICITÉ NATIVE */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Agenda */}
-        <div className="lg:col-span-4">
+        <div className="lg:col-span-4 min-w-0">
           <div className="flex items-center justify-between pb-2 border-b border-[#E2DDD3] dark:border-[#262C36] mb-4">
             <h2 className="font-editorial text-xl font-bold flex items-center gap-2">
               <Calendar className="w-4 h-4" />
@@ -564,7 +564,7 @@ export const HomePage: React.FC = () => {
         </div>
 
         {/* Brèves */}
-        <div className="lg:col-span-4">
+        <div className="lg:col-span-4 min-w-0">
           <h2 className="font-editorial text-xl font-bold pb-2 border-b border-[#E2DDD3] dark:border-[#262C36] mb-4">
             {texts.home.briefsTitle}
           </h2>
@@ -581,7 +581,7 @@ export const HomePage: React.FC = () => {
         </div>
 
         {/* Chiffre du jour + Publicité native */}
-        <div className="lg:col-span-4 space-y-6">
+        <div className="lg:col-span-4 min-w-0 space-y-6">
           <div className="p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36]">
             <span className="text-xs uppercase tracking-widest text-[#57534E] dark:text-[#9CA3AF]">
               {texts.home.keyFigureTitle}

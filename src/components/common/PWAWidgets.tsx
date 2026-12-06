@@ -16,10 +16,14 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
       <button
         type="button"
         onClick={install}
-        className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium bg-[#102A43] text-white hover:bg-[#163A5F] dark:bg-[#FAF8F4] dark:text-[#141413] dark:hover:bg-[#E2DDD3] transition-colors whitespace-nowrap shrink-0"
+        aria-label={texts.utility.installApp}
+        title={texts.utility.installApp}
+        className={`inline-flex items-center gap-2 py-1.5 text-xs font-medium bg-[#102A43] text-white hover:bg-[#163A5F] dark:bg-[#FAF8F4] dark:text-[#141413] dark:hover:bg-[#E2DDD3] transition-colors whitespace-nowrap shrink-0 ${
+          compact ? 'px-2 sm:px-3' : 'px-3'
+        }`}
       >
-        <Download className="w-3.5 h-3.5" />
-        <span>{compact ? texts.utility.installApp : texts.utility.installApp}</span>
+        <Download className="w-3.5 h-3.5 shrink-0" />
+        <span className={compact ? 'hidden sm:inline' : ''}>{texts.utility.installApp}</span>
       </button>
     );
   }
@@ -30,10 +34,14 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
         <button
           type="button"
           onClick={() => setShowIOSGuide(true)}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-[#D6CEBE] dark:border-[#2C333F] text-[#141413] dark:text-[#F4F1EA] hover:bg-[#EFECE5] dark:hover:bg-[#1B2028] transition-colors whitespace-nowrap shrink-0"
+          aria-label={texts.utility.installApp}
+          title={texts.utility.installApp}
+          className={`inline-flex items-center gap-1.5 py-1.5 text-xs font-medium border border-[#D6CEBE] dark:border-[#2C333F] text-[#141413] dark:text-[#F4F1EA] hover:bg-[#EFECE5] dark:hover:bg-[#1B2028] transition-colors whitespace-nowrap shrink-0 ${
+            compact ? 'px-2 sm:px-3' : 'px-3'
+          }`}
         >
-          <Download className="w-3.5 h-3.5" />
-          <span>{texts.utility.installApp}</span>
+          <Download className="w-3.5 h-3.5 shrink-0" />
+          <span className={compact ? 'hidden sm:inline' : ''}>{texts.utility.installApp}</span>
         </button>
 
         {showIOSGuide && (

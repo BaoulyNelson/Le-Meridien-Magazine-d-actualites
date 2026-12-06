@@ -67,11 +67,11 @@ export const SiteFooter: React.FC = () => {
   };
 
   return (
-    <footer className="border-t border-[#E2DDD3] dark:border-[#262C36] bg-[#EFECE5]/70 dark:bg-[#11151C] text-[#141413] dark:text-[#E5E7EB] mt-16 pb-20 lg:pb-8">
+    <footer className="w-full overflow-x-clip border-t border-[#E2DDD3] dark:border-[#262C36] bg-[#EFECE5]/70 dark:bg-[#11151C] text-[#141413] dark:text-[#E5E7EB] mt-16 pb-20 lg:pb-8">
       <div className="max-w-[1280px] mx-auto px-4 md:px-6 py-12">
         {/* Bandeau identité + mini formulaire newsletter */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 pb-10 border-b border-[#E2DDD3] dark:border-[#262C36]">
-          <div className="lg:col-span-5 space-y-3">
+          <div className="lg:col-span-5 min-w-0 space-y-3">
             <Link to="/" className="inline-flex items-center gap-2.5 font-editorial text-3xl font-bold tracking-tight">
               {settings.logoUrl && (
                 <img src={settings.logoUrl} alt="" className="h-7 w-auto object-contain" />
@@ -105,7 +105,7 @@ export const SiteFooter: React.FC = () => {
             </div>
           </div>
 
-          <div className="lg:col-span-7 flex flex-col justify-center">
+          <div className="lg:col-span-7 min-w-0 flex flex-col justify-center">
             <p className="text-xs uppercase tracking-widest text-[#57534E] dark:text-[#9CA3AF] mb-2">
               {texts.home.newsletterTitle}
             </p>
@@ -203,7 +203,7 @@ export const SiteFooter: React.FC = () => {
 
         {/* Bas de pied de page */}
         <div className="pt-6 border-t border-[#E2DDD3] dark:border-[#262C36] flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#57534E] dark:text-[#9CA3AF]">
-          <p>
+          <p className="min-w-0 break-words">
             © {currentYear} {settings.magazineName}. {texts.footer.copyright}{' '}
             {resolvedDisclaimer}
           </p>

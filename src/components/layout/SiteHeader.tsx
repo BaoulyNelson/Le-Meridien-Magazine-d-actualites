@@ -132,7 +132,7 @@ export const SiteHeader: React.FC<{
 
   return (
     <>
-      <header className="sticky top-0 z-40 bg-[#FAF8F4]/95 dark:bg-[#0D1014]/95 backdrop-blur border-b border-[#E2DDD3] dark:border-[#262C36]">
+      <header className="sticky top-0 z-40 w-full overflow-x-clip bg-[#FAF8F4]/95 dark:bg-[#0D1014]/95 backdrop-blur border-b border-[#E2DDD3] dark:border-[#262C36]">
         {/* Bandeau utilitaire discret (ordinateur) */}
         <div className="hidden md:block border-b border-[#E2DDD3]/80 dark:border-[#262C36]/80 text-xs text-[#57534E] dark:text-[#9CA3AF]">
           <div className="max-w-[1280px] mx-auto px-6 h-8 flex items-center justify-between gap-6">
@@ -218,21 +218,21 @@ export const SiteHeader: React.FC<{
         </div>
 
         {/* Barre principale 3 zones */}
-        <div className="max-w-[1280px] mx-auto px-4 md:px-6 h-13 md:h-16 flex items-center justify-between gap-8">
+        <div className="max-w-[1280px] mx-auto px-3 sm:px-4 md:px-6 min-h-14 md:h-16 flex items-center justify-between gap-2 sm:gap-4 lg:gap-8">
           {/* Zone 1 : Marque seule sur une ligne (logo optionnel + titre configuré) */}
           <Link
             to="/"
             onClick={() => setMegaMenuOpen(false)}
-            className="inline-flex items-center gap-2.5 font-editorial text-2xl md:text-3xl font-bold tracking-tight text-[#141413] dark:text-[#FAF8F4] whitespace-nowrap shrink-0"
+            className="min-w-0 inline-flex items-center gap-2 sm:gap-2.5 font-editorial text-lg sm:text-2xl md:text-3xl font-bold tracking-tight text-[#141413] dark:text-[#FAF8F4]"
           >
             {settings.logoUrl && (
               <img
                 src={settings.logoUrl}
                 alt=""
-                className="h-7 md:h-8 w-auto object-contain shrink-0"
+                className="h-6 sm:h-7 md:h-8 w-auto object-contain shrink-0"
               />
             )}
-            <span>{settings.magazineName}</span>
+            <span className="truncate">{settings.magazineName}</span>
           </Link>
 
           {/* Zone 2 : Liens de navigation concis sur une ligne */}
@@ -282,7 +282,7 @@ export const SiteHeader: React.FC<{
           </nav>
 
           {/* Zone 3 : Action principale + recherche */}
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
             <PWAInstallButton compact />
             <button
               type="button"
@@ -295,7 +295,7 @@ export const SiteHeader: React.FC<{
             <button
               type="button"
               onClick={openDonationModal}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border border-[#B91C1C] text-[#B91C1C] hover:bg-[#B91C1C] hover:text-white dark:border-red-400 dark:text-red-300 dark:hover:bg-red-500 dark:hover:text-white transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 text-[11px] sm:text-xs font-semibold border border-[#B91C1C] text-[#B91C1C] hover:bg-[#B91C1C] hover:text-white dark:border-red-400 dark:text-red-300 dark:hover:bg-red-500 dark:hover:text-white transition-colors whitespace-nowrap shrink-0"
             >
               <HeartHandshake className="w-3.5 h-3.5 shrink-0" />
               <span>{texts.utility.donate}</span>
@@ -351,15 +351,15 @@ export const SiteHeader: React.FC<{
       </header>
 
       {/* Ticker « Dernière minute » sous l'en-tête */}
-      <div className="border-b border-[#E2DDD3] dark:border-[#262C36] bg-[#EFECE5]/60 dark:bg-[#151921] text-xs overflow-hidden">
-        <div className="max-w-[1280px] mx-auto px-4 md:px-6 h-9 flex items-center gap-4">
+      <div className="w-full overflow-x-clip border-b border-[#E2DDD3] dark:border-[#262C36] bg-[#EFECE5]/60 dark:bg-[#151921] text-xs overflow-hidden">
+        <div className="max-w-[1280px] mx-auto px-3 sm:px-4 md:px-6 h-9 flex items-center gap-2.5 sm:gap-4">
           <Link
             to="/en-direct"
-            className="shrink-0 font-semibold tracking-wider uppercase text-[#B91C1C] dark:text-red-400 whitespace-nowrap"
+            className="shrink-0 text-[11px] sm:text-xs font-semibold tracking-wider uppercase text-[#B91C1C] dark:text-red-400 whitespace-nowrap"
           >
             {texts.ticker.liveBadge} · {texts.ticker.label}
           </Link>
-          <div className="flex-1 overflow-hidden relative">
+          <div className="flex-1 min-w-0 overflow-hidden relative">
             <div className="animate-ticker gap-10">
               {[...urgentArticles, ...urgentArticles].map((art, idx) => (
                 <Link

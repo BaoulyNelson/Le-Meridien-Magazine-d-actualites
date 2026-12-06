@@ -150,7 +150,7 @@ const AppRoutes: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF8F4] text-[#141413] dark:bg-[#0D1014] dark:text-[#F4F1EA]">
+    <div className="min-h-screen w-full overflow-x-clip flex flex-col bg-[#FAF8F4] text-[#141413] dark:bg-[#0D1014] dark:text-[#F4F1EA]">
       <ScrollToTop />
       <SiteHeader
         searchOpen={searchOpen}
@@ -159,7 +159,7 @@ const AppRoutes: React.FC = () => {
         setMobileMenuOpen={setMobileMenuOpen}
       />
 
-      <div className="flex-1">
+      <div className="flex-1 w-full min-w-0">
         <Suspense fallback={<PageFallback />}>
           <Routes>
             <Route path="/" element={<HomePage />} />
