@@ -1,6 +1,11 @@
 /* Pages Newsletter, Abonnement, Publicité et Compte Lecteur (authentification JWT serveur & RGPD) */
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from "react-router-dom";
 import {
   AlertTriangle,
   Bookmark,
@@ -18,20 +23,24 @@ import {
   Upload,
   User,
   X,
-} from 'lucide-react';
-import { ApiError } from '../api/client';
-import { GoogleSignInButton } from '../components/common/GoogleSignInButton';
-import { LogoutConfirmModal } from '../components/common/LogoutConfirmModal';
-import { PasswordInput } from '../components/common/PasswordInput';
-import { PasswordStrengthMeter } from '../components/common/PasswordStrengthMeter';
-import { SeoHead } from '../components/common/SeoHead';
-import { ArticleCard } from '../components/editorial/ArticleCard';
-import { useEditorial } from '../context/EditorialContext';
-import { submitAdInquiryApi } from '../hooks/useEditorialApi';
-import { translateCategoryName } from '../i18n/translations';
-import { GoogleMergeChallenge } from '../types/editorial';
-import { formatFrenchDate, formatNumberFr, slugifyFrench } from '../utils/formatters';
-import { evaluatePassword } from '../utils/passwordStrength';
+} from "lucide-react";
+import { ApiError } from "../api/client";
+import { GoogleSignInButton } from "../components/common/GoogleSignInButton";
+import { LogoutConfirmModal } from "../components/common/LogoutConfirmModal";
+import { PasswordInput } from "../components/common/PasswordInput";
+import { PasswordStrengthMeter } from "../components/common/PasswordStrengthMeter";
+import { SeoHead } from "../components/common/SeoHead";
+import { ArticleCard } from "../components/editorial/ArticleCard";
+import { useEditorial } from "../context/EditorialContext";
+import { submitAdInquiryApi } from "../hooks/useEditorialApi";
+import { translateCategoryName } from "../i18n/translations";
+import { GoogleMergeChallenge } from "../types/editorial";
+import {
+  formatFrenchDate,
+  formatNumberFr,
+  slugifyFrench,
+} from "../utils/formatters";
+import { evaluatePassword } from "../utils/passwordStrength";
 
 export const NewsletterPage: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -48,13 +57,16 @@ export const NewsletterPage: React.FC = () => {
     language,
   } = useEditorial();
 
-  const [email, setEmail] = useState(reader.email || '');
-  const [guestSelected, setGuestSelected] = useState<string[]>(['nl-matinale']);
-  const [tokenFeedback, setTokenFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [email, setEmail] = useState(reader.email || "");
+  const [guestSelected, setGuestSelected] = useState<string[]>(["nl-matinale"]);
+  const [tokenFeedback, setTokenFeedback] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const confirmToken = searchParams.get('confirm');
-  const unsubscribeToken = searchParams.get('unsubscribe');
+  const confirmToken = searchParams.get("confirm");
+  const unsubscribeToken = searchParams.get("unsubscribe");
 
   useEffect(() => {
     if (reader.email && !email) {
@@ -67,26 +79,32 @@ export const NewsletterPage: React.FC = () => {
     if (confirmToken) {
       confirmNewsletterToken(confirmToken)
         .then((msg) => {
-          if (active) setTokenFeedback({ type: 'success', text: msg });
+          if (active) setTokenFeedback({ type: "success", text: msg });
         })
         .catch((err) => {
           if (active) {
             setTokenFeedback({
-              type: 'error',
-              text: err instanceof ApiError ? err.message : 'Jeton de confirmation invalide ou expiré.',
+              type: "error",
+              text:
+                err instanceof ApiError
+                  ? err.message
+                  : "Jeton de confirmation invalide ou expiré.",
             });
           }
         });
     } else if (unsubscribeToken) {
       unsubscribeNewsletterToken(unsubscribeToken)
         .then((msg) => {
-          if (active) setTokenFeedback({ type: 'success', text: msg });
+          if (active) setTokenFeedback({ type: "success", text: msg });
         })
         .catch((err) => {
           if (active) {
             setTokenFeedback({
-              type: 'error',
-              text: err instanceof ApiError ? err.message : 'Jeton de désinscription invalide.',
+              type: "error",
+              text:
+                err instanceof ApiError
+                  ? err.message
+                  : "Jeton de désinscription invalide.",
             });
           }
         });
@@ -94,29 +112,41 @@ export const NewsletterPage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [confirmToken, unsubscribeToken, confirmNewsletterToken, unsubscribeNewsletterToken]);
+  }, [
+    confirmToken,
+    unsubscribeToken,
+    confirmNewsletterToken,
+    unsubscribeNewsletterToken,
+  ]);
 
-  const activeTopics = reader.isLoggedIn ? reader.subscribedNewsletters : guestSelected;
+  const activeTopics = reader.isLoggedIn
+    ? reader.subscribedNewsletters
+    : guestSelected;
 
   const handleToggleTopic = (topicId: string) => {
     if (reader.isLoggedIn) {
       void toggleNewsletterTopic(topicId);
     } else {
       setGuestSelected((prev) =>
-        prev.includes(topicId) ? prev.filter((id) => id !== topicId) : [...prev, topicId]
+        prev.includes(topicId)
+          ? prev.filter((id) => id !== topicId)
+          : [...prev, topicId],
       );
     }
   };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email.includes('@') || !email.includes('.')) {
-      pushToast(texts.home.newsletterInvalid, 'warning');
+    if (!email.includes("@") || !email.includes(".")) {
+      pushToast(texts.home.newsletterInvalid, "warning");
       return;
     }
     setSubmitting(true);
     try {
-      await subscribeEmailNewsletter(email.trim(), activeTopics.length ? activeTopics : ['nl-matinale']);
+      await subscribeEmailNewsletter(
+        email.trim(),
+        activeTopics.length ? activeTopics : ["nl-matinale"],
+      );
     } finally {
       setSubmitting(false);
     }
@@ -129,8 +159,12 @@ export const NewsletterPage: React.FC = () => {
         description={texts.services.newsletterDesc}
       />
       <header className="pb-6 border-b-2 border-[#141413] dark:border-[#FAF8F4]">
-        <span className="text-xs uppercase tracking-widest text-[#57534E]">{texts.services.newsletterBadge}</span>
-        <h1 className="font-editorial text-4xl font-bold mt-1">{texts.services.newsletterHeading}</h1>
+        <span className="text-xs uppercase tracking-widest text-[#57534E]">
+          {texts.services.newsletterBadge}
+        </span>
+        <h1 className="font-editorial text-4xl font-bold mt-1">
+          {texts.services.newsletterHeading}
+        </h1>
         <p className="font-prose text-lg text-[#57534E] dark:text-[#9CA3AF] mt-2">
           {texts.services.newsletterDesc}
         </p>
@@ -139,9 +173,9 @@ export const NewsletterPage: React.FC = () => {
       {tokenFeedback && (
         <div
           className={`p-4 border text-sm flex items-center gap-3 ${
-            tokenFeedback.type === 'success'
-              ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200'
-              : 'bg-red-50 dark:bg-red-950/30 border-red-300 dark:border-red-800 text-[#B91C1C] dark:text-red-300'
+            tokenFeedback.type === "success"
+              ? "bg-emerald-50 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200"
+              : "bg-red-50 dark:bg-red-950/30 border-red-300 dark:border-red-800 text-[#B91C1C] dark:text-red-300"
           }`}
         >
           <CheckCircle2 className="w-5 h-5 shrink-0" />
@@ -156,29 +190,38 @@ export const NewsletterPage: React.FC = () => {
             <div
               key={topic.id}
               className={`p-6 border bg-white dark:bg-[#151921] flex flex-col justify-between ${
-                active ? 'border-[#102A43] dark:border-sky-400' : 'border-[#E2DDD3] dark:border-[#262C36]'
+                active
+                  ? "border-[#102A43] dark:border-sky-400"
+                  : "border-[#E2DDD3] dark:border-[#262C36]"
               }`}
             >
               <div>
                 <div className="text-xs text-[#57534E] dark:text-[#9CA3AF] flex justify-between">
                   <span>{topic.frequency}</span>
                   <span className="tabular-nums">
-                    {formatNumberFr(topic.subscriberCount, language)} {texts.services.newsletterSubscribersSuffix}
+                    {formatNumberFr(topic.subscriberCount, language)}{" "}
+                    {texts.services.newsletterSubscribersSuffix}
                   </span>
                 </div>
-                <h2 className="font-editorial text-2xl font-bold mt-2">{topic.name}</h2>
-                <p className="text-sm text-[#57534E] dark:text-[#9CA3AF] mt-2">{topic.description}</p>
+                <h2 className="font-editorial text-2xl font-bold mt-2">
+                  {topic.name}
+                </h2>
+                <p className="text-sm text-[#57534E] dark:text-[#9CA3AF] mt-2">
+                  {topic.description}
+                </p>
               </div>
               <button
                 type="button"
                 onClick={() => handleToggleTopic(topic.id)}
                 className={`mt-5 px-4 py-2 text-xs font-semibold border transition-colors ${
                   active
-                    ? 'bg-[#102A43] text-white border-[#102A43]'
-                    : 'border-[#D6CEBE] dark:border-[#2C333F] hover:border-[#102A43]'
+                    ? "bg-[#102A43] text-white border-[#102A43]"
+                    : "border-[#D6CEBE] dark:border-[#2C333F] hover:border-[#102A43]"
                 }`}
               >
-                {active ? texts.services.newsletterSelected : texts.services.newsletterSelect}
+                {active
+                  ? texts.services.newsletterSelected
+                  : texts.services.newsletterSelect}
               </button>
             </div>
           );
@@ -202,7 +245,9 @@ export const NewsletterPage: React.FC = () => {
           disabled={submitting}
           className="px-6 py-2.5 text-xs font-semibold bg-[#102A43] text-white hover:bg-[#163A5F] disabled:opacity-60 whitespace-nowrap"
         >
-          {submitting ? texts.services.newsletterSaving : texts.services.newsletterSubmit}
+          {submitting
+            ? texts.services.newsletterSaving
+            : texts.services.newsletterSubmit}
         </button>
       </form>
     </main>
@@ -220,11 +265,11 @@ export const SubscriptionPage: React.FC = () => {
     language,
     openDonationModal,
   } = useEditorial();
-  const [billing, setBilling] = useState<'monthly' | 'annual'>('monthly');
+  const [billing, setBilling] = useState<"monthly" | "annual">("monthly");
   const [submittingId, setSubmittingId] = useState<string | null>(null);
 
   const handleSubscribe = async (planId: string | null) => {
-    setSubmittingId(planId || 'cancel');
+    setSubmittingId(planId || "cancel");
     try {
       await subscribePlan(planId, billing);
     } finally {
@@ -233,22 +278,22 @@ export const SubscriptionPage: React.FC = () => {
   };
 
   const emptyPlansText =
-    language === 'en'
-      ? 'No subscription plans are currently available.'
-      : language === 'es'
-        ? 'No hay planes de suscripción disponibles en este momento.'
-        : language === 'ht'
-          ? 'Pa gen okenn fòmil abònman ki disponib pou kounye a.'
-          : 'Aucune formule d’abonnement n’est disponible pour le moment.';
+    language === "en"
+      ? "No subscription plans are currently available."
+      : language === "es"
+        ? "No hay planes de suscripción disponibles en este momento."
+        : language === "ht"
+          ? "Pa gen okenn fòmil abònman ki disponib pou kounye a."
+          : "Aucune formule d’abonnement n’est disponible pour le moment.";
 
   const planGridClass =
     plans.length === 1
-      ? 'grid grid-cols-1 max-w-md mx-auto gap-6'
+      ? "grid grid-cols-1 max-w-md mx-auto gap-6"
       : plans.length === 2
-        ? 'grid grid-cols-1 md:grid-cols-2 max-w-4xl mx-auto gap-6'
+        ? "grid grid-cols-1 md:grid-cols-2 max-w-4xl mx-auto gap-6"
         : plans.length === 4
-          ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6'
-          : 'grid grid-cols-1 md:grid-cols-3 gap-6';
+          ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6"
+          : "grid grid-cols-1 md:grid-cols-3 gap-6";
 
   return (
     <main className="max-w-[1150px] mx-auto px-4 md:px-6 pt-8 space-y-12">
@@ -270,18 +315,18 @@ export const SubscriptionPage: React.FC = () => {
         <div className="inline-flex border border-[#D6CEBE] dark:border-[#2C333F] p-1 bg-white dark:bg-[#151921]">
           <button
             type="button"
-            onClick={() => setBilling('monthly')}
+            onClick={() => setBilling("monthly")}
             className={`px-4 py-1.5 text-xs font-semibold ${
-              billing === 'monthly' ? 'bg-[#102A43] text-white' : ''
+              billing === "monthly" ? "bg-[#102A43] text-white" : ""
             }`}
           >
             {texts.services.subMonthly}
           </button>
           <button
             type="button"
-            onClick={() => setBilling('annual')}
+            onClick={() => setBilling("annual")}
             className={`px-4 py-1.5 text-xs font-semibold ${
-              billing === 'annual' ? 'bg-[#102A43] text-white' : ''
+              billing === "annual" ? "bg-[#102A43] text-white" : ""
             }`}
           >
             {texts.services.subAnnual}
@@ -309,31 +354,41 @@ export const SubscriptionPage: React.FC = () => {
         <div className={planGridClass}>
           {plans.map((plan) => {
             const isCurrent = reader.subscriptionPlanId === plan.id;
-            const price = billing === 'monthly' ? plan.monthlyPrice : plan.annualPrice;
-            const isBusy = submittingId === (isCurrent ? 'cancel' : plan.id);
+            const price =
+              billing === "monthly" ? plan.monthlyPrice : plan.annualPrice;
+            const isBusy = submittingId === (isCurrent ? "cancel" : plan.id);
             return (
               <div
                 key={plan.id}
                 className={`p-7 bg-white dark:bg-[#151921] border flex flex-col justify-between ${
                   plan.highlighted
-                    ? 'border-[#102A43] dark:border-sky-400'
-                    : 'border-[#E2DDD3] dark:border-[#262C36]'
+                    ? "border-[#102A43] dark:border-sky-400"
+                    : "border-[#E2DDD3] dark:border-[#262C36]"
                 }`}
               >
                 <div>
-                  <h2 className="font-editorial text-2xl font-bold">{plan.name}</h2>
-                  <p className="text-xs text-[#57534E] dark:text-[#9CA3AF] mt-1">{plan.tagline}</p>
+                  <h2 className="font-editorial text-2xl font-bold">
+                    {plan.name}
+                  </h2>
+                  <p className="text-xs text-[#57534E] dark:text-[#9CA3AF] mt-1">
+                    {plan.tagline}
+                  </p>
                   <div className="mt-5 pb-5 border-b border-[#E2DDD3] dark:border-[#262C36]">
                     <span className="font-editorial text-4xl font-bold tabular-nums">
-                      {formatNumberFr(price, language)} €
+                      {formatNumberFr(price, language)} HTG
                     </span>
                     <span className="text-xs text-[#57534E]">
-                      {billing === 'monthly' ? texts.services.subPerMonth : texts.services.subPerYear}
+                      {billing === "monthly"
+                        ? texts.services.subPerMonth
+                        : texts.services.subPerYear}
                     </span>
                   </div>
                   <ul className="mt-5 space-y-2.5 text-sm">
                     {plan.features.map((f, idx) => (
-                      <li key={`${plan.id}-feat-${idx}`} className="flex items-start gap-2">
+                      <li
+                        key={`${plan.id}-feat-${idx}`}
+                        className="flex items-start gap-2"
+                      >
                         <Check className="w-4 h-4 text-[#102A43] dark:text-sky-300 shrink-0 mt-0.5" />
                         <span>{f}</span>
                       </li>
@@ -347,8 +402,8 @@ export const SubscriptionPage: React.FC = () => {
                   onClick={() => handleSubscribe(isCurrent ? null : plan.id)}
                   className={`mt-7 w-full py-2.5 text-xs font-semibold transition-colors disabled:opacity-60 ${
                     isCurrent
-                      ? 'border border-[#B91C1C] text-[#B91C1C]'
-                      : 'bg-[#102A43] text-white hover:bg-[#163A5F]'
+                      ? "border border-[#B91C1C] text-[#B91C1C]"
+                      : "bg-[#102A43] text-white hover:bg-[#163A5F]"
                   }`}
                 >
                   {isBusy
@@ -367,16 +422,17 @@ export const SubscriptionPage: React.FC = () => {
       <section className="max-w-3xl mx-auto p-6 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
           <h2 className="font-editorial text-2xl font-bold">
-            {language === 'en'
-              ? 'Prefer to support with a donation?'
-              : language === 'es'
-                ? '¿Prefiere apoyar con un donativo?'
-                : language === 'ht'
-                  ? 'Ou pito sipòte nou ak yon don?'
-                  : 'Vous préférez soutenir la rédaction par un don ?'}
+            {language === "en"
+              ? "Prefer to support with a donation?"
+              : language === "es"
+                ? "¿Prefiere apoyar con un donativo?"
+                : language === "ht"
+                  ? "Ou pito sipòte nou ak yon don?"
+                  : "Vous préférez soutenir la rédaction par un don ?"}
           </h2>
           <p className="text-xs text-[#57534E] dark:text-[#9CA3AF]">
-            Moncash · Natcash · Sogebank GDS · Sogebank US · Unibank US · Unibank GDS · ZELLE USD
+            Moncash · Natcash · Sogebank GDS · Sogebank US · Unibank US ·
+            Unibank GDS · ZELLE USD
           </p>
         </div>
         <button
@@ -391,7 +447,9 @@ export const SubscriptionPage: React.FC = () => {
 
       {/* FAQ Abonnement */}
       <section className="max-w-3xl mx-auto pt-8 border-t border-[#E2DDD3] dark:border-[#262C36] space-y-4">
-        <h2 className="font-editorial text-2xl font-bold">{texts.services.subFaqTitle}</h2>
+        <h2 className="font-editorial text-2xl font-bold">
+          {texts.services.subFaqTitle}
+        </h2>
         <div className="space-y-4 text-sm">
           <div>
             <h3 className="font-semibold">{texts.services.subFaqQ1}</h3>
@@ -413,16 +471,16 @@ export const SubscriptionPage: React.FC = () => {
 
 export const AdvertisingPage: React.FC = () => {
   const { pushToast, settings, texts } = useEditorial();
-  const [company, setCompany] = useState('');
-  const [email, setEmail] = useState('');
-  const [message, setMessage] = useState('');
-  const [website, setWebsite] = useState('');
+  const [company, setCompany] = useState("");
+  const [email, setEmail] = useState("");
+  const [message, setMessage] = useState("");
+  const [website, setWebsite] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (company.trim().length < 2 || !email.includes('@')) {
-      pushToast(texts.services.adsValidation, 'warning');
+    if (company.trim().length < 2 || !email.includes("@")) {
+      pushToast(texts.services.adsValidation, "warning");
       return;
     }
     setSubmitting(true);
@@ -433,15 +491,15 @@ export const AdvertisingPage: React.FC = () => {
         message: message.trim(),
         website,
       });
-      pushToast(res.message, 'success');
-      setCompany('');
-      setEmail('');
-      setMessage('');
-      setWebsite('');
+      pushToast(res.message, "success");
+      setCompany("");
+      setEmail("");
+      setMessage("");
+      setWebsite("");
     } catch (err) {
       pushToast(
         err instanceof ApiError ? err.message : texts.services.adsError,
-        'warning'
+        "warning",
       );
     } finally {
       setSubmitting(false);
@@ -455,8 +513,12 @@ export const AdvertisingPage: React.FC = () => {
         description={texts.services.adsSubtitle}
       />
       <header className="pb-6 border-b-2 border-[#141413] dark:border-[#FAF8F4]">
-        <span className="text-xs uppercase tracking-widest text-[#57534E]">{texts.services.adsBadge}</span>
-        <h1 className="font-editorial text-4xl font-bold mt-1">{texts.services.adsHeading}</h1>
+        <span className="text-xs uppercase tracking-widest text-[#57534E]">
+          {texts.services.adsBadge}
+        </span>
+        <h1 className="font-editorial text-4xl font-bold mt-1">
+          {texts.services.adsHeading}
+        </h1>
         <p className="font-prose text-lg text-[#57534E] dark:text-[#9CA3AF] mt-2">
           {texts.services.adsSubtitle}
         </p>
@@ -464,19 +526,37 @@ export const AdvertisingPage: React.FC = () => {
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div className="p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36]">
-          <p className="text-xs uppercase tracking-widest text-[#57534E]">{texts.services.adsStat1Label}</p>
-          <p className="font-editorial text-3xl font-bold mt-1 tabular-nums">1,45 M</p>
-          <p className="text-xs text-[#57534E] mt-1">{texts.services.adsStat1Sub}</p>
+          <p className="text-xs uppercase tracking-widest text-[#57534E]">
+            {texts.services.adsStat1Label}
+          </p>
+          <p className="font-editorial text-3xl font-bold mt-1 tabular-nums">
+            1,45 M
+          </p>
+          <p className="text-xs text-[#57534E] mt-1">
+            {texts.services.adsStat1Sub}
+          </p>
         </div>
         <div className="p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36]">
-          <p className="text-xs uppercase tracking-widest text-[#57534E]">{texts.services.adsStat2Label}</p>
-          <p className="font-editorial text-3xl font-bold mt-1 tabular-nums">4 min 38</p>
-          <p className="text-xs text-[#57534E] mt-1">{texts.services.adsStat2Sub}</p>
+          <p className="text-xs uppercase tracking-widest text-[#57534E]">
+            {texts.services.adsStat2Label}
+          </p>
+          <p className="font-editorial text-3xl font-bold mt-1 tabular-nums">
+            4 min 38
+          </p>
+          <p className="text-xs text-[#57534E] mt-1">
+            {texts.services.adsStat2Sub}
+          </p>
         </div>
         <div className="p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36]">
-          <p className="text-xs uppercase tracking-widest text-[#57534E]">{texts.services.adsStat3Label}</p>
-          <p className="font-editorial text-3xl font-bold mt-1 tabular-nums">54,2 %</p>
-          <p className="text-xs text-[#57534E] mt-1">{texts.services.adsStat3Sub}</p>
+          <p className="text-xs uppercase tracking-widest text-[#57534E]">
+            {texts.services.adsStat3Label}
+          </p>
+          <p className="font-editorial text-3xl font-bold mt-1 tabular-nums">
+            54,2 %
+          </p>
+          <p className="text-xs text-[#57534E] mt-1">
+            {texts.services.adsStat3Sub}
+          </p>
         </div>
       </div>
 
@@ -484,7 +564,9 @@ export const AdvertisingPage: React.FC = () => {
         onSubmit={handleSubmit}
         className="p-6 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-4 max-w-xl"
       >
-        <h2 className="font-editorial text-2xl font-bold">{texts.services.adsFormTitle}</h2>
+        <h2 className="font-editorial text-2xl font-bold">
+          {texts.services.adsFormTitle}
+        </h2>
         <input
           type="text"
           name="website"
@@ -523,7 +605,9 @@ export const AdvertisingPage: React.FC = () => {
           disabled={submitting}
           className="px-5 py-2.5 text-xs font-semibold bg-[#102A43] text-white disabled:opacity-60"
         >
-          {submitting ? texts.institutional.contactSending : texts.services.adsSubmit}
+          {submitting
+            ? texts.institutional.contactSending
+            : texts.services.adsSubmit}
         </button>
       </form>
     </main>
@@ -534,22 +618,24 @@ export const AccountPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const locationState = (location.state as {
-    authMessage?: string;
-    authError?: string;
-    googleMergeChallenge?: GoogleMergeChallenge;
-    nextPath?: string;
-  } | null) ?? null;
+  const locationState =
+    (location.state as {
+      authMessage?: string;
+      authError?: string;
+      googleMergeChallenge?: GoogleMergeChallenge;
+      nextPath?: string;
+    } | null) ?? null;
 
-  const initialTab = searchParams.get('tab') || 'profil';
-  const rawNextPath = searchParams.get('next') || locationState?.nextPath || null;
+  const initialTab = searchParams.get("tab") || "profil";
+  const rawNextPath =
+    searchParams.get("next") || locationState?.nextPath || null;
   const nextPath =
-    rawNextPath && rawNextPath.startsWith('/') && !rawNextPath.startsWith('//')
+    rawNextPath && rawNextPath.startsWith("/") && !rawNextPath.startsWith("//")
       ? rawNextPath
       : null;
-  const verifyTokenParam = searchParams.get('verify_email');
-  const resetTokenParam = searchParams.get('reset_token');
-  const googleMergeTokenParam = searchParams.get('google_merge_token');
+  const verifyTokenParam = searchParams.get("verify_email");
+  const resetTokenParam = searchParams.get("reset_token");
+  const googleMergeTokenParam = searchParams.get("google_merge_token");
 
   const [tab, setTab] = useState(initialTab);
   const {
@@ -590,44 +676,58 @@ export const AccountPage: React.FC = () => {
     language,
   } = useEditorial();
 
-  const [authMode, setAuthMode] = useState<'login' | 'register' | 'forgot' | 'reset'>(
-    resetTokenParam ? 'reset' : 'login'
+  const [authMode, setAuthMode] = useState<
+    "login" | "register" | "forgot" | "reset"
+  >(resetTokenParam ? "reset" : "login");
+  const [emailInput, setEmailInput] = useState("");
+  const [passwordInput, setPasswordInput] = useState("");
+  const [fullNameInput, setFullNameInput] = useState("");
+  const [confirmPasswordInput, setConfirmPasswordInput] = useState("");
+  const [resetTokenInput, setResetTokenInput] = useState(resetTokenParam || "");
+  const [verifyTokenInput, setVerifyTokenInput] = useState("");
+  const [authError, setAuthError] = useState<string | null>(
+    locationState?.authError || null,
   );
-  const [emailInput, setEmailInput] = useState('');
-  const [passwordInput, setPasswordInput] = useState('');
-  const [fullNameInput, setFullNameInput] = useState('');
-  const [confirmPasswordInput, setConfirmPasswordInput] = useState('');
-  const [resetTokenInput, setResetTokenInput] = useState(resetTokenParam || '');
-  const [verifyTokenInput, setVerifyTokenInput] = useState('');
-  const [authError, setAuthError] = useState<string | null>(locationState?.authError || null);
-  const [authMessage, setAuthMessage] = useState<string | null>(locationState?.authMessage || null);
+  const [authMessage, setAuthMessage] = useState<string | null>(
+    locationState?.authMessage || null,
+  );
   const [busyAuth, setBusyAuth] = useState(false);
   const [busyGoogle, setBusyGoogle] = useState(false);
 
   // Défi de fusion sécurisée (Règle 3)
-  const [mergeChallenge, setMergeChallenge] = useState<GoogleMergeChallenge | null>(
-    locationState?.googleMergeChallenge || null
-  );
-  const [mergePasswordInput, setMergePasswordInput] = useState('');
-  const [mergeEmailTokenInput, setMergeEmailTokenInput] = useState('');
+  const [mergeChallenge, setMergeChallenge] =
+    useState<GoogleMergeChallenge | null>(
+      locationState?.googleMergeChallenge || null,
+    );
+  const [mergePasswordInput, setMergePasswordInput] = useState("");
+  const [mergeEmailTokenInput, setMergeEmailTokenInput] = useState("");
   const [busyMerge, setBusyMerge] = useState(false);
-  const [mergeEmailSentMessage, setMergeEmailSentMessage] = useState<string | null>(null);
+  const [mergeEmailSentMessage, setMergeEmailSentMessage] = useState<
+    string | null
+  >(null);
 
   // Changement / création de mot de passe & liaison sociale
-  const [currentPasswordInput, setCurrentPasswordInput] = useState('');
-  const [newAccountPassword, setNewAccountPassword] = useState('');
-  const [confirmNewAccountPassword, setConfirmNewAccountPassword] = useState('');
-  const [passwordChangeError, setPasswordChangeError] = useState<string | null>(null);
-  const [passwordChangeSuccess, setPasswordChangeSuccess] = useState<string | null>(null);
+  const [currentPasswordInput, setCurrentPasswordInput] = useState("");
+  const [newAccountPassword, setNewAccountPassword] = useState("");
+  const [confirmNewAccountPassword, setConfirmNewAccountPassword] =
+    useState("");
+  const [passwordChangeError, setPasswordChangeError] = useState<string | null>(
+    null,
+  );
+  const [passwordChangeSuccess, setPasswordChangeSuccess] = useState<
+    string | null
+  >(null);
   const [busyPasswordChange, setBusyPasswordChange] = useState(false);
   const [pwdChangeResetCounter, setPwdChangeResetCounter] = useState(0);
 
-  const [reauthPasswordInput, setReauthPasswordInput] = useState('');
+  const [reauthPasswordInput, setReauthPasswordInput] = useState("");
   const [busyReauth, setBusyReauth] = useState(false);
   const [busyUnlink, setBusyUnlink] = useState(false);
 
   const [profileName, setProfileName] = useState(reader.name);
-  const [notificationsEnabled, setNotificationsEnabled] = useState(reader.notificationsEnabled);
+  const [notificationsEnabled, setNotificationsEnabled] = useState(
+    reader.notificationsEnabled,
+  );
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [removingAvatar, setRemovingAvatar] = useState(false);
@@ -668,17 +768,24 @@ export const AccountPage: React.FC = () => {
     newAccountPassword === confirmNewAccountPassword;
 
   useEffect(() => {
-    const paramTab = searchParams.get('tab');
+    const paramTab = searchParams.get("tab");
     if (paramTab && paramTab !== tab) {
       setTab(paramTab);
     }
   }, [searchParams, tab]);
 
   useEffect(() => {
-    if (authContextLoading || !authUser || !nextPath || nextPath === '/compte') return;
-    if (nextPath.startsWith('/redaction') && !permissions.canAccessCms) return;
+    if (authContextLoading || !authUser || !nextPath || nextPath === "/compte")
+      return;
+    if (nextPath.startsWith("/redaction") && !permissions.canAccessCms) return;
     navigate(nextPath, { replace: true });
-  }, [authContextLoading, authUser, nextPath, navigate, permissions.canAccessCms]);
+  }, [
+    authContextLoading,
+    authUser,
+    nextPath,
+    navigate,
+    permissions.canAccessCms,
+  ]);
 
   useEffect(() => {
     setProfileName(reader.name);
@@ -699,7 +806,7 @@ export const AccountPage: React.FC = () => {
 
   useEffect(() => {
     if (resetTokenParam) {
-      setAuthMode('reset');
+      setAuthMode("reset");
       setResetTokenInput(resetTokenParam);
     }
   }, [resetTokenParam]);
@@ -714,7 +821,9 @@ export const AccountPage: React.FC = () => {
         .catch((err) => {
           if (active) {
             setAuthError(
-              err instanceof ApiError ? err.message : 'Le jeton de vérification est invalide ou expiré.'
+              err instanceof ApiError
+                ? err.message
+                : "Le jeton de vérification est invalide ou expiré.",
             );
           }
         });
@@ -725,7 +834,10 @@ export const AccountPage: React.FC = () => {
   }, [verifyTokenParam, verifyEmail]);
 
   useEffect(() => {
-    if (!googleMergeTokenParam || processedMergeParamRef.current === googleMergeTokenParam) {
+    if (
+      !googleMergeTokenParam ||
+      processedMergeParamRef.current === googleMergeTokenParam
+    ) {
       return;
     }
     processedMergeParamRef.current = googleMergeTokenParam;
@@ -734,28 +846,40 @@ export const AccountPage: React.FC = () => {
     void confirmGoogleMergeEmail(googleMergeTokenParam)
       .then(() => {
         setMergeChallenge(null);
-        setAuthMessage('Votre compte Google a été associé et vous êtes maintenant connecté.');
+        setAuthMessage(
+          "Votre compte Google a été associé et vous êtes maintenant connecté.",
+        );
         const next = new URLSearchParams(searchParams);
-        next.delete('google_merge_token');
+        next.delete("google_merge_token");
         setSearchParams(next, { replace: true });
       })
       .catch((err) => {
         setAuthError(
-          err instanceof ApiError ? err.message : 'Ce lien de confirmation est invalide ou expiré.'
+          err instanceof ApiError
+            ? err.message
+            : "Ce lien de confirmation est invalide ou expiré.",
         );
       })
       .finally(() => {
         setBusyMerge(false);
       });
-  }, [confirmGoogleMergeEmail, googleMergeTokenParam, searchParams, setSearchParams]);
+  }, [
+    confirmGoogleMergeEmail,
+    googleMergeTokenParam,
+    searchParams,
+    setSearchParams,
+  ]);
 
   useEffect(() => {
     const handleOAuthPopupMessage = (event: MessageEvent) => {
       if (event.origin !== window.location.origin) return;
-      const payload = event.data as
-        | { type?: string; code?: string; state?: string; error?: string }
-        | null;
-      if (!payload || payload.type !== 'meridien:google-oauth-callback') return;
+      const payload = event.data as {
+        type?: string;
+        code?: string;
+        state?: string;
+        error?: string;
+      } | null;
+      if (!payload || payload.type !== "meridien:google-oauth-callback") return;
 
       if (popupWatchRef.current) {
         window.clearInterval(popupWatchRef.current);
@@ -766,20 +890,25 @@ export const AccountPage: React.FC = () => {
       setAuthError(null);
       const redirectUri = `${window.location.origin}/auth/google/callback`;
       void completeGoogleCallback({
-        code: payload.code || '',
-        state: payload.state || '',
+        code: payload.code || "",
+        state: payload.state || "",
         redirectUri,
-        error: payload.error || '',
+        error: payload.error || "",
       })
         .then((res) => {
-          if (res.status === 'merge_required') {
+          if (res.status === "merge_required") {
             setMergeChallenge(res.challenge);
             setMergeEmailSentMessage(null);
             return;
           }
           setMergeChallenge(null);
           setAuthMessage(res.message);
-          if (res.intent === 'login' && res.nextPath && res.nextPath.startsWith('/') && res.nextPath !== '/compte') {
+          if (
+            res.intent === "login" &&
+            res.nextPath &&
+            res.nextPath.startsWith("/") &&
+            res.nextPath !== "/compte"
+          ) {
             navigate(res.nextPath);
           }
         })
@@ -787,7 +916,7 @@ export const AccountPage: React.FC = () => {
           setAuthError(
             err instanceof ApiError
               ? err.message
-              : 'La connexion avec Google n’a pas pu aboutir.'
+              : "La connexion avec Google n’a pas pu aboutir.",
           );
         })
         .finally(() => {
@@ -795,9 +924,9 @@ export const AccountPage: React.FC = () => {
         });
     };
 
-    window.addEventListener('message', handleOAuthPopupMessage);
+    window.addEventListener("message", handleOAuthPopupMessage);
     return () => {
-      window.removeEventListener('message', handleOAuthPopupMessage);
+      window.removeEventListener("message", handleOAuthPopupMessage);
       if (popupWatchRef.current) {
         window.clearInterval(popupWatchRef.current);
         popupWatchRef.current = null;
@@ -806,23 +935,26 @@ export const AccountPage: React.FC = () => {
   }, [completeGoogleCallback, navigate]);
 
   const launchGoogleOAuth = useCallback(
-    async (intent: 'login' | 'link') => {
+    async (intent: "login" | "link") => {
       setAuthError(null);
       setAuthMessage(null);
       setBusyGoogle(true);
-      const targetNext = nextPath && nextPath.startsWith('/') && !nextPath.startsWith('//') ? nextPath : '/compte';
+      const targetNext =
+        nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//")
+          ? nextPath
+          : "/compte";
       try {
         const { authorizationUrl } = await startGoogleAuth(intent, targetNext);
         const insideIframe = window.self !== window.top;
         if (insideIframe) {
           const popup = window.open(
             authorizationUrl,
-            'meridien_google_oauth',
-            'width=520,height=660'
+            "meridien_google_oauth",
+            "width=520,height=660",
           );
           if (!popup) {
             setAuthError(
-              'Veuillez autoriser les fenêtres contextuelles (popups) pour finaliser la connexion avec Google.'
+              "Veuillez autoriser les fenêtres contextuelles (popups) pour finaliser la connexion avec Google.",
             );
             setBusyGoogle(false);
             return;
@@ -843,22 +975,23 @@ export const AccountPage: React.FC = () => {
         setAuthError(
           err instanceof ApiError
             ? err.message
-            : 'Impossible de démarrer l’authentification Google.'
+            : "Impossible de démarrer l’authentification Google.",
         );
         setBusyGoogle(false);
       }
     },
-    [nextPath, startGoogleAuth]
+    [nextPath, startGoogleAuth],
   );
 
   const favoriteArticles = favoriteItems.map((item) => item.article);
   const currentPlan = plans.find((p) => p.id === reader.subscriptionPlanId);
-  const googleSocialAccount = authUser?.socialAccounts?.find((s) => s.provider === 'google') ?? null;
+  const googleSocialAccount =
+    authUser?.socialAccounts?.find((s) => s.provider === "google") ?? null;
 
   const selectTab = (t: string) => {
     setTab(t);
     const next = new URLSearchParams(searchParams);
-    next.set('tab', t);
+    next.set("tab", t);
     setSearchParams(next);
   };
 
@@ -869,12 +1002,14 @@ export const AccountPage: React.FC = () => {
     setBusyAuth(true);
     try {
       await loginWithPassword(emailInput.trim(), passwordInput);
-      setPasswordInput('');
-      if (nextPath && nextPath.startsWith('/')) {
+      setPasswordInput("");
+      if (nextPath && nextPath.startsWith("/")) {
         navigate(nextPath);
       }
     } catch (err) {
-      setAuthError(err instanceof ApiError ? err.message : 'Identifiants incorrects.');
+      setAuthError(
+        err instanceof ApiError ? err.message : "Identifiants incorrects.",
+      );
     } finally {
       setBusyAuth(false);
     }
@@ -885,19 +1020,27 @@ export const AccountPage: React.FC = () => {
     setAuthError(null);
     setAuthMessage(null);
     if (passwordInput !== confirmPasswordInput) {
-      setAuthError('Les mots de passe saisis ne correspondent pas.');
+      setAuthError("Les mots de passe saisis ne correspondent pas.");
       return;
     }
     setBusyAuth(true);
     try {
-      await registerReader(emailInput.trim(), fullNameInput.trim(), passwordInput);
-      setPasswordInput('');
-      setConfirmPasswordInput('');
-      if (nextPath && nextPath.startsWith('/')) {
+      await registerReader(
+        emailInput.trim(),
+        fullNameInput.trim(),
+        passwordInput,
+      );
+      setPasswordInput("");
+      setConfirmPasswordInput("");
+      if (nextPath && nextPath.startsWith("/")) {
         navigate(nextPath);
       }
     } catch (err) {
-      setAuthError(err instanceof ApiError ? err.message : 'Impossible de créer le compte.');
+      setAuthError(
+        err instanceof ApiError
+          ? err.message
+          : "Impossible de créer le compte.",
+      );
     } finally {
       setBusyAuth(false);
     }
@@ -911,9 +1054,11 @@ export const AccountPage: React.FC = () => {
     try {
       const msg = await requestPasswordReset(emailInput.trim());
       setAuthMessage(msg);
-      setAuthMode('reset');
+      setAuthMode("reset");
     } catch (err) {
-      setAuthError(err instanceof ApiError ? err.message : 'Erreur lors de la demande.');
+      setAuthError(
+        err instanceof ApiError ? err.message : "Erreur lors de la demande.",
+      );
     } finally {
       setBusyAuth(false);
     }
@@ -925,12 +1070,19 @@ export const AccountPage: React.FC = () => {
     setAuthMessage(null);
     setBusyAuth(true);
     try {
-      const msg = await confirmPasswordReset(resetTokenInput.trim(), passwordInput);
+      const msg = await confirmPasswordReset(
+        resetTokenInput.trim(),
+        passwordInput,
+      );
       setAuthMessage(msg);
-      setPasswordInput('');
-      setAuthMode('login');
+      setPasswordInput("");
+      setAuthMode("login");
     } catch (err) {
-      setAuthError(err instanceof ApiError ? err.message : 'Jeton de réinitialisation invalide.');
+      setAuthError(
+        err instanceof ApiError
+          ? err.message
+          : "Jeton de réinitialisation invalide.",
+      );
     } finally {
       setBusyAuth(false);
     }
@@ -941,27 +1093,34 @@ export const AccountPage: React.FC = () => {
     setPasswordChangeError(null);
     setPasswordChangeSuccess(null);
     if (newAccountPassword !== confirmNewAccountPassword) {
-      setPasswordChangeError('Les nouveaux mots de passe ne correspondent pas.');
+      setPasswordChangeError(
+        "Les nouveaux mots de passe ne correspondent pas.",
+      );
       return;
     }
     setBusyPasswordChange(true);
     try {
       if (authUser?.hasPassword) {
-        const msg = await changePassword(currentPasswordInput, newAccountPassword);
+        const msg = await changePassword(
+          currentPasswordInput,
+          newAccountPassword,
+        );
         setPasswordChangeSuccess(msg);
       } else {
         await setInitialPassword(newAccountPassword);
         setPasswordChangeSuccess(
-          'Mot de passe créé. Vous pouvez désormais vous connecter par courriel ou dissocier Google.'
+          "Mot de passe créé. Vous pouvez désormais vous connecter par courriel ou dissocier Google.",
         );
       }
-      setCurrentPasswordInput('');
-      setNewAccountPassword('');
-      setConfirmNewAccountPassword('');
+      setCurrentPasswordInput("");
+      setNewAccountPassword("");
+      setConfirmNewAccountPassword("");
       setPwdChangeResetCounter((c) => c + 1);
     } catch (err) {
       setPasswordChangeError(
-        err instanceof ApiError ? err.message : 'Impossible d’enregistrer le mot de passe.'
+        err instanceof ApiError
+          ? err.message
+          : "Impossible d’enregistrer le mot de passe.",
       );
     } finally {
       setBusyPasswordChange(false);
@@ -974,16 +1133,21 @@ export const AccountPage: React.FC = () => {
     setAuthError(null);
     setBusyMerge(true);
     try {
-      await confirmGoogleMergePassword(mergeChallenge.mergeToken, mergePasswordInput);
+      await confirmGoogleMergePassword(
+        mergeChallenge.mergeToken,
+        mergePasswordInput,
+      );
       setMergeChallenge(null);
-      setMergePasswordInput('');
-      setAuthMessage('Compte Google associé avec succès.');
-      if (nextPath && nextPath.startsWith('/')) {
+      setMergePasswordInput("");
+      setAuthMessage("Compte Google associé avec succès.");
+      if (nextPath && nextPath.startsWith("/")) {
         navigate(nextPath);
       }
     } catch (err) {
       setAuthError(
-        err instanceof ApiError ? err.message : 'Mot de passe invalide pour la confirmation.'
+        err instanceof ApiError
+          ? err.message
+          : "Mot de passe invalide pour la confirmation.",
       );
     } finally {
       setBusyMerge(false);
@@ -999,7 +1163,9 @@ export const AccountPage: React.FC = () => {
       setMergeEmailSentMessage(msg);
     } catch (err) {
       setAuthError(
-        err instanceof ApiError ? err.message : 'Impossible d’envoyer le lien de confirmation.'
+        err instanceof ApiError
+          ? err.message
+          : "Impossible d’envoyer le lien de confirmation.",
       );
     } finally {
       setBusyMerge(false);
@@ -1014,14 +1180,16 @@ export const AccountPage: React.FC = () => {
     try {
       await confirmGoogleMergeEmail(mergeEmailTokenInput.trim());
       setMergeChallenge(null);
-      setMergeEmailTokenInput('');
-      setAuthMessage('Compte Google associé avec succès.');
-      if (nextPath && nextPath.startsWith('/')) {
+      setMergeEmailTokenInput("");
+      setAuthMessage("Compte Google associé avec succès.");
+      if (nextPath && nextPath.startsWith("/")) {
         navigate(nextPath);
       }
     } catch (err) {
       setAuthError(
-        err instanceof ApiError ? err.message : 'Jeton de confirmation invalide ou expiré.'
+        err instanceof ApiError
+          ? err.message
+          : "Jeton de confirmation invalide ou expiré.",
       );
     } finally {
       setBusyMerge(false);
@@ -1034,10 +1202,14 @@ export const AccountPage: React.FC = () => {
     setBusyReauth(true);
     try {
       await reauthenticate(reauthPasswordInput);
-      setReauthPasswordInput('');
-      setAuthMessage('Identité re-confirmée. Vous pouvez lier votre compte Google pendant 10 minutes.');
+      setReauthPasswordInput("");
+      setAuthMessage(
+        "Identité re-confirmée. Vous pouvez lier votre compte Google pendant 10 minutes.",
+      );
     } catch (err) {
-      setAuthError(err instanceof ApiError ? err.message : 'Mot de passe incorrect.');
+      setAuthError(
+        err instanceof ApiError ? err.message : "Mot de passe incorrect.",
+      );
     } finally {
       setBusyReauth(false);
     }
@@ -1048,10 +1220,12 @@ export const AccountPage: React.FC = () => {
     setBusyUnlink(true);
     try {
       await unlinkGoogleAccount();
-      setAuthMessage('Votre compte Google a été dissocié.');
+      setAuthMessage("Votre compte Google a été dissocié.");
     } catch (err) {
       setAuthError(
-        err instanceof ApiError ? err.message : 'Impossible de dissocier le compte Google.'
+        err instanceof ApiError
+          ? err.message
+          : "Impossible de dissocier le compte Google.",
       );
     } finally {
       setBusyUnlink(false);
@@ -1061,44 +1235,57 @@ export const AccountPage: React.FC = () => {
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await updateProfile({ fullName: profileName.trim(), notificationsEnabled });
+      await updateProfile({
+        fullName: profileName.trim(),
+        notificationsEnabled,
+      });
     } catch (err) {
       pushToast(
-        err instanceof ApiError ? err.message : 'Impossible de mettre à jour le profil.',
-        'warning'
+        err instanceof ApiError
+          ? err.message
+          : "Impossible de mettre à jour le profil.",
+        "warning",
       );
     }
   };
 
   const handleAvatarFile = async (file: File | null) => {
     if (!file) return;
-    const allowedMimes = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif'];
+    const allowedMimes = [
+      "image/png",
+      "image/jpeg",
+      "image/webp",
+      "image/gif",
+      "image/avif",
+    ];
     const lowerName = file.name.toLowerCase();
     if (
       !allowedMimes.includes(file.type) ||
-      lowerName.endsWith('.svg') ||
-      lowerName.endsWith('.svgz')
+      lowerName.endsWith(".svg") ||
+      lowerName.endsWith(".svgz")
     ) {
-      pushToast(texts.services.accountAvatarInvalid, 'warning');
+      pushToast(texts.services.accountAvatarInvalid, "warning");
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      pushToast(texts.services.accountAvatarTooLarge, 'warning');
+      pushToast(texts.services.accountAvatarTooLarge, "warning");
       return;
     }
     setUploadingAvatar(true);
     try {
       await uploadAvatar(file);
-      pushToast(texts.services.accountAvatarUpdated, 'success');
+      pushToast(texts.services.accountAvatarUpdated, "success");
     } catch (err) {
       pushToast(
-        err instanceof ApiError ? err.message : texts.services.accountAvatarInvalid,
-        'warning'
+        err instanceof ApiError
+          ? err.message
+          : texts.services.accountAvatarInvalid,
+        "warning",
       );
     } finally {
       setUploadingAvatar(false);
       if (avatarInputRef.current) {
-        avatarInputRef.current.value = '';
+        avatarInputRef.current.value = "";
       }
     }
   };
@@ -1107,11 +1294,13 @@ export const AccountPage: React.FC = () => {
     setRemovingAvatar(true);
     try {
       await deleteAvatar();
-      pushToast(texts.services.accountAvatarRemoved, 'info');
+      pushToast(texts.services.accountAvatarRemoved, "info");
     } catch (err) {
       pushToast(
-        err instanceof ApiError ? err.message : 'Impossible de retirer la photo de profil.',
-        'warning'
+        err instanceof ApiError
+          ? err.message
+          : "Impossible de retirer la photo de profil.",
+        "warning",
       );
     } finally {
       setRemovingAvatar(false);
@@ -1124,20 +1313,22 @@ export const AccountPage: React.FC = () => {
     try {
       const msg = await verifyEmail(verifyTokenInput.trim());
       setAuthMessage(msg);
-      setVerifyTokenInput('');
+      setVerifyTokenInput("");
     } catch (err) {
-      setAuthError(err instanceof ApiError ? err.message : 'Jeton invalide.');
+      setAuthError(err instanceof ApiError ? err.message : "Jeton invalide.");
     }
   };
 
   const handleExportGdpr = async () => {
     try {
       const data = await exportGdprData();
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify(data, null, 2)], {
+        type: "application/json",
+      });
       const url = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
+      const anchor = document.createElement("a");
       anchor.href = url;
-      const brandPrefix = slugifyFrench(settings.magazineName) || 'plateforme';
+      const brandPrefix = slugifyFrench(settings.magazineName) || "plateforme";
       anchor.download = `${brandPrefix}-donnees-rgpd-${new Date().toISOString().slice(0, 10)}.json`;
       document.body.appendChild(anchor);
       anchor.click();
@@ -1145,8 +1336,8 @@ export const AccountPage: React.FC = () => {
       URL.revokeObjectURL(url);
     } catch (err) {
       pushToast(
-        err instanceof ApiError ? err.message : 'Échec de l’export RGPD.',
-        'warning'
+        err instanceof ApiError ? err.message : "Échec de l’export RGPD.",
+        "warning",
       );
     }
   };
@@ -1156,11 +1347,13 @@ export const AccountPage: React.FC = () => {
     try {
       await deleteReaderAccount();
       setShowDeleteModal(false);
-      navigate('/');
+      navigate("/");
     } catch (err) {
       pushToast(
-        err instanceof ApiError ? err.message : 'Impossible de supprimer le compte.',
-        'warning'
+        err instanceof ApiError
+          ? err.message
+          : "Impossible de supprimer le compte.",
+        "warning",
       );
     } finally {
       setDeletingAccount(false);
@@ -1169,18 +1362,28 @@ export const AccountPage: React.FC = () => {
 
   return (
     <main className="max-w-[1150px] mx-auto px-4 md:px-6 pt-8 space-y-8">
-      <SeoHead title={`${texts.utility.myAccount} — ${settings.magazineName}`} description={texts.services.accountSpaceLabel} />
+      <SeoHead
+        title={`${texts.utility.myAccount} — ${settings.magazineName}`}
+        description={texts.services.accountSpaceLabel}
+      />
 
       <header className="pb-4 border-b-2 border-[#141413] dark:border-[#FAF8F4] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <span className="text-xs uppercase tracking-widest text-[#57534E]">{texts.services.accountSpaceLabel}</span>
+          <span className="text-xs uppercase tracking-widest text-[#57534E]">
+            {texts.services.accountSpaceLabel}
+          </span>
           <h1 className="font-editorial text-3xl md:text-4xl font-bold mt-1">
-            {reader.isLoggedIn ? reader.name : texts.services.accountGuestHeading}
+            {reader.isLoggedIn
+              ? reader.name
+              : texts.services.accountGuestHeading}
           </h1>
           {authUser && (
             <p className="text-xs text-[#57534E] dark:text-[#9CA3AF] mt-1">
-              {texts.services.accountRoleLabel} <strong>{texts.roles[authUser.role]}</strong> ·{' '}
-              {authUser.emailVerified ? texts.services.accountEmailVerified : texts.services.accountEmailUnverified}
+              {texts.services.accountRoleLabel}{" "}
+              <strong>{texts.roles[authUser.role]}</strong> ·{" "}
+              {authUser.emailVerified
+                ? texts.services.accountEmailVerified
+                : texts.services.accountEmailUnverified}
             </p>
           )}
         </div>
@@ -1240,7 +1443,10 @@ export const AccountPage: React.FC = () => {
               </p>
             </div>
 
-            <form onSubmit={handleConfirmMergePassword} className="space-y-3 text-sm">
+            <form
+              onSubmit={handleConfirmMergePassword}
+              className="space-y-3 text-sm"
+            >
               <label className="block">
                 <span className="text-xs text-[#57534E] dark:text-[#9CA3AF] block mb-1">
                   {texts.services.accountMergeOption1} {mergeChallenge.email}
@@ -1259,7 +1465,9 @@ export const AccountPage: React.FC = () => {
                 disabled={busyMerge || !mergePasswordInput}
                 className="w-full min-h-[44px] px-5 py-2.5 text-xs font-semibold bg-[#102A43] text-white hover:bg-[#163A5F] disabled:opacity-50"
               >
-                {busyMerge ? texts.services.accountGoogleVerifying : texts.services.accountMergeConfirmBtn}
+                {busyMerge
+                  ? texts.services.accountGoogleVerifying
+                  : texts.services.accountMergeConfirmBtn}
               </button>
             </form>
 
@@ -1282,7 +1490,10 @@ export const AccountPage: React.FC = () => {
                 </p>
               )}
 
-              <form onSubmit={handleConfirmMergeEmailToken} className="flex gap-2 pt-1">
+              <form
+                onSubmit={handleConfirmMergeEmailToken}
+                className="flex gap-2 pt-1"
+              >
                 <input
                   type="text"
                   value={mergeEmailTokenInput}
@@ -1304,7 +1515,7 @@ export const AccountPage: React.FC = () => {
               type="button"
               onClick={() => {
                 setMergeChallenge(null);
-                setMergePasswordInput('');
+                setMergePasswordInput("");
                 setMergeEmailSentMessage(null);
                 setAuthError(null);
               }}
@@ -1314,290 +1525,351 @@ export const AccountPage: React.FC = () => {
             </button>
           </section>
         ) : (
-        <section className="max-w-lg mx-auto p-6 md:p-8 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-5">
-          <div className="flex flex-wrap gap-2 border-b border-[#E2DDD3] dark:border-[#262C36] pb-3 text-xs font-semibold">
-            <button
-              type="button"
-              onClick={() => {
-                setAuthMode('login');
-                setAuthError(null);
-              }}
-              className={`px-3 py-1.5 border ${
-                authMode === 'login' ? 'bg-[#102A43] text-white border-[#102A43]' : 'border-[#D6CEBE] dark:border-[#2C333F]'
-              }`}
-            >
-              {texts.services.accountTabLogin}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setAuthMode('register');
-                setAuthError(null);
-              }}
-              className={`px-3 py-1.5 border ${
-                authMode === 'register' ? 'bg-[#102A43] text-white border-[#102A43]' : 'border-[#D6CEBE] dark:border-[#2C333F]'
-              }`}
-            >
-              {texts.services.accountTabRegister}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setAuthMode('forgot');
-                setAuthError(null);
-              }}
-              className={`px-3 py-1.5 border ${
-                authMode === 'forgot' || authMode === 'reset'
-                  ? 'bg-[#102A43] text-white border-[#102A43]'
-                  : 'border-[#D6CEBE] dark:border-[#2C333F]'
-              }`}
-            >
-              {texts.services.accountTabForgot}
-            </button>
-          </div>
-
-          {authMode === 'login' && (
-            <div className="space-y-4">
-              <h2 className="font-editorial text-2xl font-bold">{texts.services.accountLoginTitle}</h2>
-              <GoogleSignInButton
-                onClick={() => void launchGoogleOAuth('login')}
-                loading={busyGoogle}
-                disabled={busyAuth}
-              />
-              <div className="relative flex items-center py-1" role="separator" aria-label={texts.utility.or}>
-                <div className="flex-grow border-t border-[#E2DDD3] dark:border-[#262C36]" />
-                <span className="shrink-0 mx-3 text-xs uppercase tracking-widest text-[#57534E] dark:text-[#9CA3AF]">
-                  {texts.utility.or}
-                </span>
-                <div className="flex-grow border-t border-[#E2DDD3] dark:border-[#262C36]" />
-              </div>
-              <form onSubmit={handleLogin} className="space-y-4 text-sm">
-                <label className="block">
-                  <span className="text-xs text-[#57534E] dark:text-[#9CA3AF] block mb-1">{texts.services.accountEmailLabel}</span>
-                  <input
-                    type="email"
-                    required
-                    autoComplete="email"
-                    value={emailInput}
-                    onChange={(e) => setEmailInput(e.target.value)}
-                    className="w-full px-3 py-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
-                  />
-                </label>
-                <label className="block">
-                  <span className="text-xs text-[#57534E] dark:text-[#9CA3AF] block mb-1">{texts.services.accountPasswordLabel}</span>
-                  <PasswordInput
-                    required
-                    autoComplete="current-password"
-                    value={passwordInput}
-                    onChange={(e) => setPasswordInput(e.target.value)}
-                    resetSignal={authMode}
-                    inputClassName="w-full px-3 py-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
-                  />
-                </label>
-                <button
-                  type="submit"
-                  disabled={busyAuth || busyGoogle}
-                  className="w-full min-h-[44px] px-5 py-2.5 text-xs font-semibold bg-[#102A43] text-white hover:bg-[#163A5F] disabled:opacity-60"
-                >
-                  {busyAuth ? texts.services.accountSigningIn : texts.services.accountSignInSubmit}
-                </button>
-              </form>
+          <section className="max-w-lg mx-auto p-6 md:p-8 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-5">
+            <div className="flex flex-wrap gap-2 border-b border-[#E2DDD3] dark:border-[#262C36] pb-3 text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode("login");
+                  setAuthError(null);
+                }}
+                className={`px-3 py-1.5 border ${
+                  authMode === "login"
+                    ? "bg-[#102A43] text-white border-[#102A43]"
+                    : "border-[#D6CEBE] dark:border-[#2C333F]"
+                }`}
+              >
+                {texts.services.accountTabLogin}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode("register");
+                  setAuthError(null);
+                }}
+                className={`px-3 py-1.5 border ${
+                  authMode === "register"
+                    ? "bg-[#102A43] text-white border-[#102A43]"
+                    : "border-[#D6CEBE] dark:border-[#2C333F]"
+                }`}
+              >
+                {texts.services.accountTabRegister}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode("forgot");
+                  setAuthError(null);
+                }}
+                className={`px-3 py-1.5 border ${
+                  authMode === "forgot" || authMode === "reset"
+                    ? "bg-[#102A43] text-white border-[#102A43]"
+                    : "border-[#D6CEBE] dark:border-[#2C333F]"
+                }`}
+              >
+                {texts.services.accountTabForgot}
+              </button>
             </div>
-          )}
 
-          {authMode === 'register' && (
-            <div className="space-y-4">
-              <h2 className="font-editorial text-2xl font-bold">{texts.services.accountRegisterTitle}</h2>
-              <GoogleSignInButton
-                onClick={() => void launchGoogleOAuth('login')}
-                loading={busyGoogle}
-                disabled={busyAuth}
-              />
-              <div className="relative flex items-center py-1" role="separator" aria-label={texts.utility.or}>
-                <div className="flex-grow border-t border-[#E2DDD3] dark:border-[#262C36]" />
-                <span className="shrink-0 mx-3 text-xs uppercase tracking-widest text-[#57534E] dark:text-[#9CA3AF]">
-                  {texts.utility.or}
-                </span>
-                <div className="flex-grow border-t border-[#E2DDD3] dark:border-[#262C36]" />
-              </div>
-              <form onSubmit={handleRegister} className="space-y-4 text-sm">
-              <label className="block">
-                <span className="text-xs text-[#57534E] dark:text-[#9CA3AF] block mb-1">{texts.services.accountFullNameLabel}</span>
-                <input
-                  type="text"
-                  required
-                  value={fullNameInput}
-                  onChange={(e) => setFullNameInput(e.target.value)}
-                  className="w-full px-3 py-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+            {authMode === "login" && (
+              <div className="space-y-4">
+                <h2 className="font-editorial text-2xl font-bold">
+                  {texts.services.accountLoginTitle}
+                </h2>
+                <GoogleSignInButton
+                  onClick={() => void launchGoogleOAuth("login")}
+                  loading={busyGoogle}
+                  disabled={busyAuth}
                 />
-              </label>
-              <label className="block">
-                <span className="text-xs text-[#57534E] dark:text-[#9CA3AF] block mb-1">{texts.services.accountEmailLabel}</span>
+                <div
+                  className="relative flex items-center py-1"
+                  role="separator"
+                  aria-label={texts.utility.or}
+                >
+                  <div className="flex-grow border-t border-[#E2DDD3] dark:border-[#262C36]" />
+                  <span className="shrink-0 mx-3 text-xs uppercase tracking-widest text-[#57534E] dark:text-[#9CA3AF]">
+                    {texts.utility.or}
+                  </span>
+                  <div className="flex-grow border-t border-[#E2DDD3] dark:border-[#262C36]" />
+                </div>
+                <form onSubmit={handleLogin} className="space-y-4 text-sm">
+                  <label className="block">
+                    <span className="text-xs text-[#57534E] dark:text-[#9CA3AF] block mb-1">
+                      {texts.services.accountEmailLabel}
+                    </span>
+                    <input
+                      type="email"
+                      required
+                      autoComplete="email"
+                      value={emailInput}
+                      onChange={(e) => setEmailInput(e.target.value)}
+                      className="w-full px-3 py-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="text-xs text-[#57534E] dark:text-[#9CA3AF] block mb-1">
+                      {texts.services.accountPasswordLabel}
+                    </span>
+                    <PasswordInput
+                      required
+                      autoComplete="current-password"
+                      value={passwordInput}
+                      onChange={(e) => setPasswordInput(e.target.value)}
+                      resetSignal={authMode}
+                      inputClassName="w-full px-3 py-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+                    />
+                  </label>
+                  <button
+                    type="submit"
+                    disabled={busyAuth || busyGoogle}
+                    className="w-full min-h-[44px] px-5 py-2.5 text-xs font-semibold bg-[#102A43] text-white hover:bg-[#163A5F] disabled:opacity-60"
+                  >
+                    {busyAuth
+                      ? texts.services.accountSigningIn
+                      : texts.services.accountSignInSubmit}
+                  </button>
+                </form>
+              </div>
+            )}
+
+            {authMode === "register" && (
+              <div className="space-y-4">
+                <h2 className="font-editorial text-2xl font-bold">
+                  {texts.services.accountRegisterTitle}
+                </h2>
+                <GoogleSignInButton
+                  onClick={() => void launchGoogleOAuth("login")}
+                  loading={busyGoogle}
+                  disabled={busyAuth}
+                />
+                <div
+                  className="relative flex items-center py-1"
+                  role="separator"
+                  aria-label={texts.utility.or}
+                >
+                  <div className="flex-grow border-t border-[#E2DDD3] dark:border-[#262C36]" />
+                  <span className="shrink-0 mx-3 text-xs uppercase tracking-widest text-[#57534E] dark:text-[#9CA3AF]">
+                    {texts.utility.or}
+                  </span>
+                  <div className="flex-grow border-t border-[#E2DDD3] dark:border-[#262C36]" />
+                </div>
+                <form onSubmit={handleRegister} className="space-y-4 text-sm">
+                  <label className="block">
+                    <span className="text-xs text-[#57534E] dark:text-[#9CA3AF] block mb-1">
+                      {texts.services.accountFullNameLabel}
+                    </span>
+                    <input
+                      type="text"
+                      required
+                      value={fullNameInput}
+                      onChange={(e) => setFullNameInput(e.target.value)}
+                      className="w-full px-3 py-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="text-xs text-[#57534E] dark:text-[#9CA3AF] block mb-1">
+                      {texts.services.accountEmailLabel}
+                    </span>
+                    <input
+                      type="email"
+                      required
+                      autoComplete="email"
+                      value={emailInput}
+                      onChange={(e) => setEmailInput(e.target.value)}
+                      className="w-full px-3 py-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+                    />
+                  </label>
+                  <div>
+                    <label className="block">
+                      <span className="text-xs text-[#57534E] dark:text-[#9CA3AF] block mb-1">
+                        {texts.services.accountPasswordMinLabel}
+                      </span>
+                      <PasswordInput
+                        required
+                        minLength={8}
+                        autoComplete="new-password"
+                        value={passwordInput}
+                        onChange={(e) => setPasswordInput(e.target.value)}
+                        resetSignal={authMode}
+                        inputClassName="w-full px-3 py-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+                      />
+                    </label>
+                    <PasswordStrengthMeter
+                      password={passwordInput}
+                      email={emailInput}
+                      fullName={fullNameInput}
+                      evaluation={registerPwdEval}
+                    />
+                  </div>
+                  <label className="block">
+                    <span className="text-xs text-[#57534E] dark:text-[#9CA3AF] block mb-1">
+                      {texts.services.accountConfirmPasswordLabel}
+                    </span>
+                    <PasswordInput
+                      required
+                      minLength={8}
+                      autoComplete="new-password"
+                      value={confirmPasswordInput}
+                      onChange={(e) => setConfirmPasswordInput(e.target.value)}
+                      resetSignal={authMode}
+                      inputClassName="w-full px-3 py-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+                    />
+                  </label>
+                  {confirmPasswordInput &&
+                    passwordInput !== confirmPasswordInput && (
+                      <p className="text-xs text-[#B91C1C] dark:text-red-400">
+                        {texts.services.accountPwdMismatch}
+                      </p>
+                    )}
+                  <button
+                    type="submit"
+                    disabled={busyAuth || !canSubmitRegister}
+                    aria-describedby={
+                      !canSubmitRegister ? "register-submit-help" : undefined
+                    }
+                    className="w-full px-5 py-2.5 text-xs font-semibold bg-[#102A43] text-white hover:bg-[#163A5F] disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {busyAuth
+                      ? texts.services.accountCreating
+                      : texts.services.accountCreateSubmit}
+                  </button>
+                  {!canSubmitRegister && (
+                    <p
+                      id="register-submit-help"
+                      className="text-[11px] text-[#57534E] dark:text-[#9CA3AF]"
+                    >
+                      {texts.services.accountRegisterHelp}
+                    </p>
+                  )}
+                </form>
+              </div>
+            )}
+
+            {authMode === "forgot" && (
+              <form onSubmit={handleRequestReset} className="space-y-4 text-sm">
+                <h2 className="font-editorial text-2xl font-bold flex items-center gap-2">
+                  <KeyRound className="w-5 h-5" />
+                  <span>{texts.services.accountForgotTitle}</span>
+                </h2>
+                <p className="text-xs text-[#57534E]">
+                  {texts.services.accountForgotDesc}
+                </p>
                 <input
                   type="email"
                   required
-                  autoComplete="email"
                   value={emailInput}
                   onChange={(e) => setEmailInput(e.target.value)}
+                  placeholder={texts.home.newsletterPlaceholder}
                   className="w-full px-3 py-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
                 />
-              </label>
-              <div>
+                <div className="flex gap-2">
+                  <button
+                    type="submit"
+                    disabled={busyAuth}
+                    className="flex-1 px-4 py-2.5 text-xs font-semibold bg-[#102A43] text-white disabled:opacity-60"
+                  >
+                    {texts.services.accountForgotSubmit}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAuthMode("reset")}
+                    className="px-4 py-2.5 text-xs border border-[#D6CEBE] dark:border-[#2C333F]"
+                  >
+                    {texts.services.accountAlreadyHasToken}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {authMode === "reset" && (
+              <form onSubmit={handleConfirmReset} className="space-y-4 text-sm">
+                <h2 className="font-editorial text-2xl font-bold">
+                  {texts.services.accountResetTitle}
+                </h2>
                 <label className="block">
                   <span className="text-xs text-[#57534E] dark:text-[#9CA3AF] block mb-1">
-                    {texts.services.accountPasswordMinLabel}
+                    {texts.services.accountResetTokenLabel}
                   </span>
-                  <PasswordInput
+                  <input
+                    type="text"
                     required
-                    minLength={8}
-                    autoComplete="new-password"
-                    value={passwordInput}
-                    onChange={(e) => setPasswordInput(e.target.value)}
-                    resetSignal={authMode}
-                    inputClassName="w-full px-3 py-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+                    value={resetTokenInput}
+                    onChange={(e) => setResetTokenInput(e.target.value)}
+                    className="w-full px-3 py-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
                   />
                 </label>
-                <PasswordStrengthMeter
-                  password={passwordInput}
-                  email={emailInput}
-                  fullName={fullNameInput}
-                  evaluation={registerPwdEval}
-                />
-              </div>
-              <label className="block">
-                <span className="text-xs text-[#57534E] dark:text-[#9CA3AF] block mb-1">
-                  {texts.services.accountConfirmPasswordLabel}
-                </span>
-                <PasswordInput
-                  required
-                  minLength={8}
-                  autoComplete="new-password"
-                  value={confirmPasswordInput}
-                  onChange={(e) => setConfirmPasswordInput(e.target.value)}
-                  resetSignal={authMode}
-                  inputClassName="w-full px-3 py-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
-                />
-              </label>
-              {confirmPasswordInput && passwordInput !== confirmPasswordInput && (
-                <p className="text-xs text-[#B91C1C] dark:text-red-400">
-                  {texts.services.accountPwdMismatch}
-                </p>
-              )}
-              <button
-                type="submit"
-                disabled={busyAuth || !canSubmitRegister}
-                aria-describedby={!canSubmitRegister ? 'register-submit-help' : undefined}
-                className="w-full px-5 py-2.5 text-xs font-semibold bg-[#102A43] text-white hover:bg-[#163A5F] disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {busyAuth ? texts.services.accountCreating : texts.services.accountCreateSubmit}
-              </button>
-              {!canSubmitRegister && (
-                <p id="register-submit-help" className="text-[11px] text-[#57534E] dark:text-[#9CA3AF]">
-                  {texts.services.accountRegisterHelp}
-                </p>
-              )}
-              </form>
-            </div>
-          )}
-
-          {authMode === 'forgot' && (
-            <form onSubmit={handleRequestReset} className="space-y-4 text-sm">
-              <h2 className="font-editorial text-2xl font-bold flex items-center gap-2">
-                <KeyRound className="w-5 h-5" />
-                <span>{texts.services.accountForgotTitle}</span>
-              </h2>
-              <p className="text-xs text-[#57534E]">
-                {texts.services.accountForgotDesc}
-              </p>
-              <input
-                type="email"
-                required
-                value={emailInput}
-                onChange={(e) => setEmailInput(e.target.value)}
-                placeholder={texts.home.newsletterPlaceholder}
-                className="w-full px-3 py-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
-              />
-              <div className="flex gap-2">
+                <div>
+                  <label className="block">
+                    <span className="text-xs text-[#57534E] dark:text-[#9CA3AF] block mb-1">
+                      {texts.services.accountResetNewPwdLabel}
+                    </span>
+                    <PasswordInput
+                      required
+                      minLength={8}
+                      autoComplete="new-password"
+                      value={passwordInput}
+                      onChange={(e) => setPasswordInput(e.target.value)}
+                      resetSignal={authMode}
+                      inputClassName="w-full px-3 py-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
+                    />
+                  </label>
+                  <PasswordStrengthMeter
+                    password={passwordInput}
+                    email={emailInput}
+                    evaluation={resetPwdEval}
+                  />
+                </div>
                 <button
                   type="submit"
-                  disabled={busyAuth}
-                  className="flex-1 px-4 py-2.5 text-xs font-semibold bg-[#102A43] text-white disabled:opacity-60"
+                  disabled={busyAuth || !canSubmitReset}
+                  aria-describedby={
+                    !canSubmitReset ? "reset-submit-help" : undefined
+                  }
+                  className="w-full px-5 py-2.5 text-xs font-semibold bg-[#102A43] text-white disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {texts.services.accountForgotSubmit}
+                  {texts.services.accountResetSubmit}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setAuthMode('reset')}
-                  className="px-4 py-2.5 text-xs border border-[#D6CEBE] dark:border-[#2C333F]"
-                >
-                  {texts.services.accountAlreadyHasToken}
-                </button>
-              </div>
-            </form>
-          )}
-
-          {authMode === 'reset' && (
-            <form onSubmit={handleConfirmReset} className="space-y-4 text-sm">
-              <h2 className="font-editorial text-2xl font-bold">{texts.services.accountResetTitle}</h2>
-              <label className="block">
-                <span className="text-xs text-[#57534E] dark:text-[#9CA3AF] block mb-1">
-                  {texts.services.accountResetTokenLabel}
-                </span>
-                <input
-                  type="text"
-                  required
-                  value={resetTokenInput}
-                  onChange={(e) => setResetTokenInput(e.target.value)}
-                  className="w-full px-3 py-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
-                />
-              </label>
-              <div>
-                <label className="block">
-                  <span className="text-xs text-[#57534E] dark:text-[#9CA3AF] block mb-1">
-                    {texts.services.accountResetNewPwdLabel}
-                  </span>
-                  <PasswordInput
-                    required
-                    minLength={8}
-                    autoComplete="new-password"
-                    value={passwordInput}
-                    onChange={(e) => setPasswordInput(e.target.value)}
-                    resetSignal={authMode}
-                    inputClassName="w-full px-3 py-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
-                  />
-                </label>
-                <PasswordStrengthMeter
-                  password={passwordInput}
-                  email={emailInput}
-                  evaluation={resetPwdEval}
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={busyAuth || !canSubmitReset}
-                aria-describedby={!canSubmitReset ? 'reset-submit-help' : undefined}
-                className="w-full px-5 py-2.5 text-xs font-semibold bg-[#102A43] text-white disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {texts.services.accountResetSubmit}
-              </button>
-              {!canSubmitReset && (
-                <p id="reset-submit-help" className="text-[11px] text-[#57534E] dark:text-[#9CA3AF]">
-                  {texts.services.accountResetHelp}
-                </p>
-              )}
-            </form>
-          )}
-        </section>
+                {!canSubmitReset && (
+                  <p
+                    id="reset-submit-help"
+                    className="text-[11px] text-[#57534E] dark:text-[#9CA3AF]"
+                  >
+                    {texts.services.accountResetHelp}
+                  </p>
+                )}
+              </form>
+            )}
+          </section>
         )
       ) : (
         <>
           <div className="flex flex-wrap gap-2 border-b border-[#E2DDD3] dark:border-[#262C36] pb-3 text-xs font-semibold">
             {[
-              { id: 'profil', label: texts.services.accountTabProfile, icon: User },
-              { id: 'favoris', label: `${texts.services.accountTabFavorites} (${favoriteArticles.length})`, icon: Bookmark },
-              { id: 'historique', label: texts.services.accountTabHistory, icon: Clock },
-              { id: 'preferences', label: texts.services.accountTabPreferences, icon: Mail },
-              { id: 'abonnement', label: texts.services.accountTabSubscription, icon: Shield },
+              {
+                id: "profil",
+                label: texts.services.accountTabProfile,
+                icon: User,
+              },
+              {
+                id: "favoris",
+                label: `${texts.services.accountTabFavorites} (${favoriteArticles.length})`,
+                icon: Bookmark,
+              },
+              {
+                id: "historique",
+                label: texts.services.accountTabHistory,
+                icon: Clock,
+              },
+              {
+                id: "preferences",
+                label: texts.services.accountTabPreferences,
+                icon: Mail,
+              },
+              {
+                id: "abonnement",
+                label: texts.services.accountTabSubscription,
+                icon: Shield,
+              },
             ].map((item) => {
               const Icon = item.icon;
               return (
@@ -1607,8 +1879,8 @@ export const AccountPage: React.FC = () => {
                   onClick={() => selectTab(item.id)}
                   className={`inline-flex items-center gap-1.5 px-3.5 py-2 border ${
                     tab === item.id
-                      ? 'bg-[#102A43] text-white border-[#102A43]'
-                      : 'border-[#D6CEBE] dark:border-[#2C333F]'
+                      ? "bg-[#102A43] text-white border-[#102A43]"
+                      : "border-[#D6CEBE] dark:border-[#2C333F]"
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />
@@ -1618,7 +1890,7 @@ export const AccountPage: React.FC = () => {
             })}
           </div>
 
-          {tab === 'profil' && (
+          {tab === "profil" && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <div className="space-y-6">
                 {/* Photo de profil (glisser-déposer ou parcourir) */}
@@ -1632,7 +1904,8 @@ export const AccountPage: React.FC = () => {
                         {texts.services.accountAvatarHint}
                       </p>
                     </div>
-                    {authUser?.avatarUrl && /^(https?:\/\/|\/)/i.test(authUser.avatarUrl) ? (
+                    {authUser?.avatarUrl &&
+                    /^(https?:\/\/|\/)/i.test(authUser.avatarUrl) ? (
                       <img
                         src={authUser.avatarUrl}
                         alt={reader.name}
@@ -1641,7 +1914,9 @@ export const AccountPage: React.FC = () => {
                       />
                     ) : (
                       <div className="w-16 h-16 rounded-full bg-[#102A43] text-white flex items-center justify-center font-editorial text-xl font-bold shrink-0">
-                        {(reader.name || reader.email || 'U').slice(0, 1).toUpperCase()}
+                        {(reader.name || reader.email || "U")
+                          .slice(0, 1)
+                          .toUpperCase()}
                       </div>
                     )}
                   </div>
@@ -1660,8 +1935,8 @@ export const AccountPage: React.FC = () => {
                     }}
                     className={`border-2 border-dashed p-5 text-center transition-colors ${
                       avatarDragging
-                        ? 'border-[#B91C1C] bg-[#FAF8F4] dark:bg-[#0D1014]'
-                        : 'border-[#D6CEBE] dark:border-[#2C333F] bg-[#FAF8F4]/60 dark:bg-[#0D1014]/60'
+                        ? "border-[#B91C1C] bg-[#FAF8F4] dark:bg-[#0D1014]"
+                        : "border-[#D6CEBE] dark:border-[#2C333F] bg-[#FAF8F4]/60 dark:bg-[#0D1014]/60"
                     }`}
                   >
                     <input
@@ -1713,11 +1988,15 @@ export const AccountPage: React.FC = () => {
                   className="p-6 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-4"
                 >
                   <div className="flex items-center justify-between gap-4">
-                    <h2 className="font-editorial text-2xl font-bold">{texts.services.accountProfileInfo}</h2>
+                    <h2 className="font-editorial text-2xl font-bold">
+                      {texts.services.accountProfileInfo}
+                    </h2>
                   </div>
                   <div className="space-y-3 text-sm">
                     <label className="block">
-                      <span className="text-xs text-[#57534E] block mb-1">{texts.services.accountFullNameLabel}</span>
+                      <span className="text-xs text-[#57534E] block mb-1">
+                        {texts.services.accountFullNameLabel}
+                      </span>
                       <input
                         type="text"
                         required
@@ -1727,7 +2006,9 @@ export const AccountPage: React.FC = () => {
                       />
                     </label>
                     <label className="block">
-                      <span className="text-xs text-[#57534E] block mb-1">{texts.services.accountEmailLabel}</span>
+                      <span className="text-xs text-[#57534E] block mb-1">
+                        {texts.services.accountEmailLabel}
+                      </span>
                       <input
                         type="email"
                         value={reader.email}
@@ -1739,7 +2020,9 @@ export const AccountPage: React.FC = () => {
                       <input
                         type="checkbox"
                         checked={notificationsEnabled}
-                        onChange={(e) => setNotificationsEnabled(e.target.checked)}
+                        onChange={(e) =>
+                          setNotificationsEnabled(e.target.checked)
+                        }
                       />
                       <span>{texts.services.accountAlertsOptIn}</span>
                     </label>
@@ -1761,7 +2044,9 @@ export const AccountPage: React.FC = () => {
                           type="text"
                           value={verifyTokenInput}
                           onChange={(e) => setVerifyTokenInput(e.target.value)}
-                          placeholder={texts.services.accountVerifyEmailPlaceholder}
+                          placeholder={
+                            texts.services.accountVerifyEmailPlaceholder
+                          }
                           className="flex-1 px-3 py-1.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
                         />
                         <button
@@ -1785,7 +2070,10 @@ export const AccountPage: React.FC = () => {
 
                   <div className="p-3.5 border border-[#E2DDD3] dark:border-[#262C36] flex items-center justify-between gap-3 text-xs">
                     <div>
-                      <p className="font-semibold">{texts.services.accountPasswordLabel} — {settings.magazineName}</p>
+                      <p className="font-semibold">
+                        {texts.services.accountPasswordLabel} —{" "}
+                        {settings.magazineName}
+                      </p>
                       <p className="text-[#57534E] dark:text-[#9CA3AF]">
                         {authUser?.hasPassword
                           ? texts.services.accountPwdMethodActive
@@ -1795,23 +2083,37 @@ export const AccountPage: React.FC = () => {
                     <span
                       className={`px-2 py-0.5 font-semibold ${
                         authUser?.hasPassword
-                          ? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300'
-                          : 'bg-amber-100 text-amber-900 dark:bg-amber-950/50 dark:text-amber-300'
+                          ? "bg-emerald-100 text-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300"
+                          : "bg-amber-100 text-amber-900 dark:bg-amber-950/50 dark:text-amber-300"
                       }`}
                     >
-                      {authUser?.hasPassword ? texts.services.accountStatusActive : texts.services.accountStatusAbsent}
+                      {authUser?.hasPassword
+                        ? texts.services.accountStatusActive
+                        : texts.services.accountStatusAbsent}
                     </span>
                   </div>
 
                   <div className="p-4 border border-[#E2DDD3] dark:border-[#262C36] space-y-3 text-xs">
                     <div className="flex items-start justify-between gap-3">
                       <div>
-                        <p className="font-semibold text-sm">{texts.services.accountGoogleTitle}</p>
+                        <p className="font-semibold text-sm">
+                          {texts.services.accountGoogleTitle}
+                        </p>
                         {googleSocialAccount ? (
                           <div className="text-[#57534E] dark:text-[#9CA3AF] space-y-0.5 mt-1">
-                            <p>{texts.services.accountGoogleLinkedTo} {googleSocialAccount.emailAtProvider}</p>
+                            <p>
+                              {texts.services.accountGoogleLinkedTo}{" "}
+                              {googleSocialAccount.emailAtProvider}
+                            </p>
                             {googleSocialAccount.linkedAt && (
-                              <p>{texts.services.accountGoogleLinkedOn} {formatFrenchDate(googleSocialAccount.linkedAt, true, language)}</p>
+                              <p>
+                                {texts.services.accountGoogleLinkedOn}{" "}
+                                {formatFrenchDate(
+                                  googleSocialAccount.linkedAt,
+                                  true,
+                                  language,
+                                )}
+                              </p>
                             )}
                           </div>
                         ) : (
@@ -1823,11 +2125,13 @@ export const AccountPage: React.FC = () => {
                       <span
                         className={`px-2 py-0.5 font-semibold shrink-0 ${
                           googleSocialAccount
-                            ? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300'
-                            : 'border border-[#D6CEBE] dark:border-[#2C333F] text-[#57534E]'
+                            ? "bg-emerald-100 text-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300"
+                            : "border border-[#D6CEBE] dark:border-[#2C333F] text-[#57534E]"
                         }`}
                       >
-                        {googleSocialAccount ? texts.services.accountGoogleLinked : texts.services.accountGoogleNotLinked}
+                        {googleSocialAccount
+                          ? texts.services.accountGoogleLinked
+                          : texts.services.accountGoogleNotLinked}
                       </span>
                     </div>
 
@@ -1840,7 +2144,11 @@ export const AccountPage: React.FC = () => {
                           className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 font-semibold border border-[#B91C1C] text-[#B91C1C] hover:bg-[#B91C1C] hover:text-white disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           <Unlink className="w-4 h-4" />
-                          <span>{busyUnlink ? texts.services.accountGoogleUnlinking : texts.services.accountGoogleUnlink}</span>
+                          <span>
+                            {busyUnlink
+                              ? texts.services.accountGoogleUnlinking
+                              : texts.services.accountGoogleUnlink}
+                          </span>
                         </button>
                         {!authUser?.hasPassword && (
                           <p className="text-[11px] text-[#57534E] dark:text-[#9CA3AF]">
@@ -1848,13 +2156,18 @@ export const AccountPage: React.FC = () => {
                           </p>
                         )}
                       </div>
-                    ) : authUser && authUser.role !== 'lecteur' && !authUser.allowGoogleLogin ? (
+                    ) : authUser &&
+                      authUser.role !== "lecteur" &&
+                      !authUser.allowGoogleLogin ? (
                       <p className="text-[11px] text-[#57534E] dark:text-[#9CA3AF]">
                         {texts.services.accountGoogleStaffDisabled}
                       </p>
                     ) : authUser && !authUser.hasRecentReauth ? (
                       authUser.hasPassword ? (
-                        <form onSubmit={handleReauthenticate} className="space-y-2.5 pt-2 border-t border-[#E2DDD3] dark:border-[#262C36]">
+                        <form
+                          onSubmit={handleReauthenticate}
+                          className="space-y-2.5 pt-2 border-t border-[#E2DDD3] dark:border-[#262C36]"
+                        >
                           <p className="text-[11px] text-[#57534E] dark:text-[#9CA3AF]">
                             {texts.services.accountGoogleReauthPrompt}
                           </p>
@@ -1862,8 +2175,12 @@ export const AccountPage: React.FC = () => {
                             required
                             autoComplete="current-password"
                             value={reauthPasswordInput}
-                            onChange={(e) => setReauthPasswordInput(e.target.value)}
-                            placeholder={texts.services.accountGoogleCurrentPwdPlaceholder}
+                            onChange={(e) =>
+                              setReauthPasswordInput(e.target.value)
+                            }
+                            placeholder={
+                              texts.services.accountGoogleCurrentPwdPlaceholder
+                            }
                             resetSignal={tab}
                             inputClassName="w-full px-3 py-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent text-sm"
                           />
@@ -1872,7 +2189,9 @@ export const AccountPage: React.FC = () => {
                             disabled={busyReauth || !reauthPasswordInput}
                             className="min-h-[44px] px-4 py-2 font-semibold bg-[#102A43] text-white disabled:opacity-50"
                           >
-                            {busyReauth ? texts.services.accountGoogleVerifying : texts.services.accountGoogleConfirmReauth}
+                            {busyReauth
+                              ? texts.services.accountGoogleVerifying
+                              : texts.services.accountGoogleConfirmReauth}
                           </button>
                         </form>
                       ) : (
@@ -1883,7 +2202,7 @@ export const AccountPage: React.FC = () => {
                     ) : (
                       <GoogleSignInButton
                         label={texts.utility.linkGoogle}
-                        onClick={() => void launchGoogleOAuth('link')}
+                        onClick={() => void launchGoogleOAuth("link")}
                         loading={busyGoogle}
                       />
                     )}
@@ -1897,7 +2216,9 @@ export const AccountPage: React.FC = () => {
                   className="p-6 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-4 text-sm"
                 >
                   <h2 className="font-editorial text-2xl font-bold">
-                    {authUser?.hasPassword ? texts.services.accountSecurityPwdTitle : texts.services.accountCreatePwdTitle}
+                    {authUser?.hasPassword
+                      ? texts.services.accountSecurityPwdTitle
+                      : texts.services.accountCreatePwdTitle}
                   </h2>
                   {!authUser?.hasPassword && (
                     <p className="text-xs text-[#57534E] dark:text-[#9CA3AF]">
@@ -1931,7 +2252,9 @@ export const AccountPage: React.FC = () => {
                         required
                         autoComplete="current-password"
                         value={currentPasswordInput}
-                        onChange={(e) => setCurrentPasswordInput(e.target.value)}
+                        onChange={(e) =>
+                          setCurrentPasswordInput(e.target.value)
+                        }
                         resetSignal={`${tab}-${pwdChangeResetCounter}`}
                         inputClassName="w-full px-3 py-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
                       />
@@ -1970,20 +2293,25 @@ export const AccountPage: React.FC = () => {
                       minLength={8}
                       autoComplete="new-password"
                       value={confirmNewAccountPassword}
-                      onChange={(e) => setConfirmNewAccountPassword(e.target.value)}
+                      onChange={(e) =>
+                        setConfirmNewAccountPassword(e.target.value)
+                      }
                       resetSignal={`${tab}-${pwdChangeResetCounter}`}
                       inputClassName="w-full px-3 py-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
                     />
                   </label>
-                  {confirmNewAccountPassword && newAccountPassword !== confirmNewAccountPassword && (
-                    <p className="text-xs text-[#B91C1C] dark:text-red-400">
-                      {texts.services.accountNewPwdMismatch}
-                    </p>
-                  )}
+                  {confirmNewAccountPassword &&
+                    newAccountPassword !== confirmNewAccountPassword && (
+                      <p className="text-xs text-[#B91C1C] dark:text-red-400">
+                        {texts.services.accountNewPwdMismatch}
+                      </p>
+                    )}
                   <button
                     type="submit"
                     disabled={busyPasswordChange || !canSubmitPasswordChange}
-                    aria-describedby={!canSubmitPasswordChange ? 'change-pwd-help' : undefined}
+                    aria-describedby={
+                      !canSubmitPasswordChange ? "change-pwd-help" : undefined
+                    }
                     className="min-h-[44px] px-5 py-2.5 text-xs font-semibold bg-[#102A43] text-white disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {busyPasswordChange
@@ -1993,7 +2321,10 @@ export const AccountPage: React.FC = () => {
                         : texts.services.accountCreatePwdBtn}
                   </button>
                   {!canSubmitPasswordChange && (
-                    <p id="change-pwd-help" className="text-[11px] text-[#57534E] dark:text-[#9CA3AF]">
+                    <p
+                      id="change-pwd-help"
+                      className="text-[11px] text-[#57534E] dark:text-[#9CA3AF]"
+                    >
                       {authUser?.hasPassword
                         ? texts.services.accountChangePwdHelpWithCurrent
                         : texts.services.accountChangePwdHelpNew}
@@ -2002,7 +2333,9 @@ export const AccountPage: React.FC = () => {
                 </form>
 
                 <section className="p-6 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-4">
-                  <h2 className="font-editorial text-2xl font-bold">{texts.services.accountGdprTitle}</h2>
+                  <h2 className="font-editorial text-2xl font-bold">
+                    {texts.services.accountGdprTitle}
+                  </h2>
                   <p className="text-xs text-[#57534E] dark:text-[#9CA3AF] leading-relaxed">
                     {texts.services.accountGdprDesc}
                   </p>
@@ -2029,13 +2362,15 @@ export const AccountPage: React.FC = () => {
             </div>
           )}
 
-          {tab === 'favoris' && (
+          {tab === "favoris" && (
             <section className="space-y-4">
               <p className="text-xs text-[#57534E]">
                 {texts.services.accountFavoritesDesc}
               </p>
               {favoriteArticles.length === 0 ? (
-                <p className="text-sm text-[#57534E]">{texts.services.accountFavoritesEmpty}</p>
+                <p className="text-sm text-[#57534E]">
+                  {texts.services.accountFavoritesEmpty}
+                </p>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                   {favoriteArticles.map((art) => (
@@ -2046,10 +2381,12 @@ export const AccountPage: React.FC = () => {
             </section>
           )}
 
-          {tab === 'historique' && (
+          {tab === "historique" && (
             <section className="divide-y divide-[#E2DDD3] dark:divide-[#262C36]">
               {reader.readingHistory.length === 0 ? (
-                <p className="text-sm text-[#57534E]">{texts.services.accountHistoryEmpty}</p>
+                <p className="text-sm text-[#57534E]">
+                  {texts.services.accountHistoryEmpty}
+                </p>
               ) : (
                 reader.readingHistory.map((h) => {
                   const matched = articles.find((a) => a.id === h.articleId);
@@ -2057,8 +2394,14 @@ export const AccountPage: React.FC = () => {
                   const title = h.articleTitle || matched?.title;
                   if (!slug || !title) return null;
                   return (
-                    <div key={`${h.articleId}-${h.readAt}`} className="py-3 flex items-center justify-between gap-4">
-                      <Link to={`/article/${slug}`} className="font-editorial font-semibold hover:underline">
+                    <div
+                      key={`${h.articleId}-${h.readAt}`}
+                      className="py-3 flex items-center justify-between gap-4"
+                    >
+                      <Link
+                        to={`/article/${slug}`}
+                        className="font-editorial font-semibold hover:underline"
+                      >
                         {title}
                       </Link>
                       <span className="text-xs text-[#57534E] shrink-0 tabular-nums">
@@ -2071,10 +2414,12 @@ export const AccountPage: React.FC = () => {
             </section>
           )}
 
-          {tab === 'preferences' && (
+          {tab === "preferences" && (
             <section className="grid grid-cols-1 md:grid-cols-2 gap-8">
               <div className="p-6 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36]">
-                <h2 className="font-editorial text-xl font-bold mb-3">{texts.services.accountFollowedSections}</h2>
+                <h2 className="font-editorial text-xl font-bold mb-3">
+                  {texts.services.accountFollowedSections}
+                </h2>
                 <div className="flex flex-wrap gap-2">
                   {categories.map((c) => {
                     const active = reader.interests.includes(c.slug);
@@ -2084,7 +2429,9 @@ export const AccountPage: React.FC = () => {
                         type="button"
                         onClick={() => void toggleInterest(c.slug)}
                         className={`px-3 py-1.5 text-xs font-medium border ${
-                          active ? 'bg-[#102A43] text-white border-[#102A43]' : 'border-[#D6CEBE] dark:border-[#2C333F]'
+                          active
+                            ? "bg-[#102A43] text-white border-[#102A43]"
+                            : "border-[#D6CEBE] dark:border-[#2C333F]"
                         }`}
                       >
                         {translateCategoryName(c.slug, c.name, language)}
@@ -2095,12 +2442,17 @@ export const AccountPage: React.FC = () => {
               </div>
 
               <div className="p-6 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36]">
-                <h2 className="font-editorial text-xl font-bold mb-3">{texts.services.accountMyNewsletters}</h2>
+                <h2 className="font-editorial text-xl font-bold mb-3">
+                  {texts.services.accountMyNewsletters}
+                </h2>
                 <div className="space-y-2.5">
                   {newsletterTopics.map((t) => {
                     const sub = reader.subscribedNewsletters.includes(t.id);
                     return (
-                      <label key={t.id} className="flex items-center justify-between text-sm cursor-pointer">
+                      <label
+                        key={t.id}
+                        className="flex items-center justify-between text-sm cursor-pointer"
+                      >
                         <span>{t.name}</span>
                         <input
                           type="checkbox"
@@ -2115,15 +2467,22 @@ export const AccountPage: React.FC = () => {
             </section>
           )}
 
-          {tab === 'abonnement' && (
+          {tab === "abonnement" && (
             <section className="p-6 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] max-w-xl space-y-4">
-              <h2 className="font-editorial text-2xl font-bold">{texts.services.accountSubStatusTitle}</h2>
+              <h2 className="font-editorial text-2xl font-bold">
+                {texts.services.accountSubStatusTitle}
+              </h2>
               <p className="text-sm">
-                {texts.services.accountCurrentPlanLabel}{' '}
-                <strong>{currentPlan?.name || texts.services.accountFreeReader}</strong>
+                {texts.services.accountCurrentPlanLabel}{" "}
+                <strong>
+                  {currentPlan?.name || texts.services.accountFreeReader}
+                </strong>
               </p>
               <div className="flex flex-wrap gap-3">
-                <Link to="/abonnement" className="px-4 py-2 text-xs font-semibold bg-[#102A43] text-white">
+                <Link
+                  to="/abonnement"
+                  className="px-4 py-2 text-xs font-semibold bg-[#102A43] text-white"
+                >
                   {texts.services.accountComparePlans}
                 </Link>
                 {reader.subscriptionPlanId && (
@@ -2170,13 +2529,18 @@ export const AccountPage: React.FC = () => {
                 onClick={() => void handleDeleteAccount()}
                 className="px-4 py-2 text-xs font-semibold bg-[#B91C1C] text-white disabled:opacity-60"
               >
-                {deletingAccount ? texts.services.accountDeleting : texts.services.accountDeleteConfirmCta}
+                {deletingAccount
+                  ? texts.services.accountDeleting
+                  : texts.services.accountDeleteConfirmCta}
               </button>
             </div>
           </div>
         </div>
       )}
-      <LogoutConfirmModal open={showLogoutModal} onClose={() => setShowLogoutModal(false)} />
+      <LogoutConfirmModal
+        open={showLogoutModal}
+        onClose={() => setShowLogoutModal(false)}
+      />
     </main>
   );
 };

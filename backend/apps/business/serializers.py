@@ -72,7 +72,7 @@ class SubscriptionPlanSerializer(serializers.ModelSerializer):
         num = parse_finite_float(value, "tarif mensuel")
         if num < 0 or num > 9999.99:
             raise serializers.ValidationError(
-                "Le tarif mensuel doit être compris entre 0 et 9 999,99 €."
+                "Le tarif mensuel doit être compris entre 0 et 9 999,99 HTG."
             )
         return round(num, 2)
 
@@ -80,7 +80,7 @@ class SubscriptionPlanSerializer(serializers.ModelSerializer):
         num = parse_finite_float(value, "tarif annuel")
         if num < 0 or num > 9999.99:
             raise serializers.ValidationError(
-                "Le tarif annuel doit être compris entre 0 et 9 999,99 €."
+                "Le tarif annuel doit être compris entre 0 et 9 999,99 HTG."
             )
         return round(num, 2)
 

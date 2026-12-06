@@ -1,6 +1,6 @@
 /* Modules CMS 14 à 19 : Publicités, Abonnements, Statistiques serveur, Utilisateurs/Rôles RBAC, Journal d'activité et Paramètres */
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Edit3, Plus, Star, Trash2, Upload, X } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Edit3, Plus, Star, Trash2, Upload, X } from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -11,22 +11,22 @@ import {
   Tooltip,
   XAxis,
   YAxis,
-} from 'recharts';
-import { ApiError } from '../../api/client';
-import { PasswordInput } from '../../components/common/PasswordInput';
-import { PasswordStrengthMeter } from '../../components/common/PasswordStrengthMeter';
-import { useEditorial } from '../../context/EditorialContext';
-import { ROLE_PERMISSIONS } from '../../i18n/fr';
-import { LANGUAGE_OPTIONS } from '../../i18n/translations';
+} from "recharts";
+import { ApiError } from "../../api/client";
+import { PasswordInput } from "../../components/common/PasswordInput";
+import { PasswordStrengthMeter } from "../../components/common/PasswordStrengthMeter";
+import { useEditorial } from "../../context/EditorialContext";
+import { ROLE_PERMISSIONS } from "../../i18n/fr";
+import { LANGUAGE_OPTIONS } from "../../i18n/translations";
 import {
   AdvertiserCampaign,
   JobApplicationStatus,
   SubscriptionPlan,
   SupportedLanguage,
   UserRoleId,
-} from '../../types/editorial';
-import { formatFrenchDate, formatNumberFr } from '../../utils/formatters';
-import { evaluatePassword } from '../../utils/passwordStrength';
+} from "../../types/editorial";
+import { formatFrenchDate, formatNumberFr } from "../../utils/formatters";
+import { evaluatePassword } from "../../utils/passwordStrength";
 
 /* 14. PUBLICITÉS & DEMANDES ANNONCEURS */
 export const CmsAdsModule: React.FC = () => {
@@ -40,11 +40,14 @@ export const CmsAdsModule: React.FC = () => {
     pushToast,
   } = useEditorial();
   const todayStr = new Date().toISOString().slice(0, 10);
-  const plus30Str = new Date(Date.now() + 30 * 86400_000).toISOString().slice(0, 10);
+  const plus30Str = new Date(Date.now() + 30 * 86400_000)
+    .toISOString()
+    .slice(0, 10);
 
-  const [advertiser, setAdvertiser] = useState('');
-  const [title, setTitle] = useState('');
-  const [placement, setPlacement] = useState<AdvertiserCampaign['placement']>('banniere_haut');
+  const [advertiser, setAdvertiser] = useState("");
+  const [title, setTitle] = useState("");
+  const [placement, setPlacement] =
+    useState<AdvertiserCampaign["placement"]>("banniere_haut");
   const [startDate, setStartDate] = useState(todayStr);
   const [endDate, setEndDate] = useState(plus30Str);
   const [budgetEur, setBudgetEur] = useState(2500);
@@ -53,7 +56,10 @@ export const CmsAdsModule: React.FC = () => {
     e.preventDefault();
     if (!advertiser.trim() || !title.trim()) return;
     if (!startDate || !endDate || endDate < startDate) {
-      pushToast('La date de fin doit être postérieure ou égale à la date de début.', 'warning');
+      pushToast(
+        "La date de fin doit être postérieure ou égale à la date de début.",
+        "warning",
+      );
       return;
     }
     void createAdCampaign({
@@ -61,8 +67,8 @@ export const CmsAdsModule: React.FC = () => {
       advertiser: advertiser.trim(),
       title: title.trim(),
       placement,
-      ctaLabel: 'En savoir plus',
-      tagline: 'Campagne partenaire identifiée.',
+      ctaLabel: "En savoir plus",
+      tagline: "Campagne partenaire identifiée.",
       startDate,
       endDate,
       impressions: 0,
@@ -70,16 +76,21 @@ export const CmsAdsModule: React.FC = () => {
       budgetEur: Math.max(0, Number(budgetEur) || 0),
       active: true,
     });
-    setAdvertiser('');
-    setTitle('');
+    setAdvertiser("");
+    setTitle("");
   };
 
   return (
     <div className="space-y-8">
       <div className="space-y-6">
-        <h1 className="font-editorial text-3xl font-bold">Publicités & Campagnes</h1>
+        <h1 className="font-editorial text-3xl font-bold">
+          Publicités & Campagnes
+        </h1>
 
-        <form onSubmit={handleAdd} className="p-4 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] grid grid-cols-1 md:grid-cols-6 gap-3 text-xs">
+        <form
+          onSubmit={handleAdd}
+          className="p-4 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] grid grid-cols-1 md:grid-cols-6 gap-3 text-xs"
+        >
           <input
             type="text"
             required
@@ -98,7 +109,9 @@ export const CmsAdsModule: React.FC = () => {
           />
           <select
             value={placement}
-            onChange={(e) => setPlacement(e.target.value as AdvertiserCampaign['placement'])}
+            onChange={(e) =>
+              setPlacement(e.target.value as AdvertiserCampaign["placement"])
+            }
             className="px-3 py-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
           >
             <option value="banniere_haut">Bannière haut</option>
@@ -123,7 +136,7 @@ export const CmsAdsModule: React.FC = () => {
           />
           <div className="md:col-span-6 flex flex-wrap items-center justify-between gap-3">
             <label className="inline-flex items-center gap-2">
-              <span className="text-[#57534E]">Budget (€) :</span>
+              <span className="text-[#57534E]">Budget (HTG) :</span>
               <input
                 type="number"
                 min={0}
@@ -132,7 +145,10 @@ export const CmsAdsModule: React.FC = () => {
                 className="w-28 px-2.5 py-1.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent tabular-nums"
               />
             </label>
-            <button type="submit" className="px-4 py-2 bg-[#102A43] text-white font-semibold">
+            <button
+              type="submit"
+              className="px-4 py-2 bg-[#102A43] text-white font-semibold"
+            >
               Créer campagne
             </button>
           </div>
@@ -162,18 +178,26 @@ export const CmsAdsModule: React.FC = () => {
                   <td className="p-3 tabular-nums text-[#57534E]">
                     {ad.startDate} → {ad.endDate}
                   </td>
-                  <td className="p-3 text-right tabular-nums">{formatNumberFr(ad.impressions, language)}</td>
-                  <td className="p-3 text-right tabular-nums">{formatNumberFr(ad.clicks, language)}</td>
-                  <td className="p-3 text-right tabular-nums">{formatNumberFr(ad.budgetEur, language)} €</td>
+                  <td className="p-3 text-right tabular-nums">
+                    {formatNumberFr(ad.impressions, language)}
+                  </td>
+                  <td className="p-3 text-right tabular-nums">
+                    {formatNumberFr(ad.clicks, language)}
+                  </td>
+                  <td className="p-3 text-right tabular-nums">
+                    {formatNumberFr(ad.budgetEur, language)} HTG
+                  </td>
                   <td className="p-3 text-right">
                     <button
                       type="button"
                       onClick={() => void toggleAdStatus(ad.id)}
                       className={`px-2.5 py-1 font-semibold ${
-                        ad.active ? 'bg-[#14532D] text-white' : 'border border-[#D6CEBE] dark:border-[#2C333F]'
+                        ad.active
+                          ? "bg-[#14532D] text-white"
+                          : "border border-[#D6CEBE] dark:border-[#2C333F]"
                       }`}
                     >
-                      {ad.active ? 'Active' : 'En pause'}
+                      {ad.active ? "Active" : "En pause"}
                     </button>
                   </td>
                 </tr>
@@ -184,31 +208,48 @@ export const CmsAdsModule: React.FC = () => {
       </div>
 
       <section className="space-y-3 pt-4 border-t border-[#E2DDD3] dark:border-[#262C36]">
-        <h2 className="font-editorial text-2xl font-bold">Demandes kit média & annonceurs</h2>
+        <h2 className="font-editorial text-2xl font-bold">
+          Demandes kit média & annonceurs
+        </h2>
         <div className="bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] divide-y divide-[#E2DDD3] dark:divide-[#262C36] text-xs">
           {cmsAdInquiries.length === 0 ? (
-            <p className="p-4 text-[#57534E]">Aucune demande annonceur reçue pour le moment.</p>
+            <p className="p-4 text-[#57534E]">
+              Aucune demande annonceur reçue pour le moment.
+            </p>
           ) : (
             cmsAdInquiries.map((inq) => (
-              <div key={inq.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div
+                key={inq.id}
+                className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              >
                 <div className="space-y-1 max-w-2xl">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-bold text-sm">{inq.company}</span>
-                    <span className="text-[#102A43] dark:text-sky-300">{inq.email}</span>
-                    <span className="text-[#57534E]">· {formatFrenchDate(inq.createdAt, true, language)}</span>
+                    <span className="text-[#102A43] dark:text-sky-300">
+                      {inq.email}
+                    </span>
+                    <span className="text-[#57534E]">
+                      · {formatFrenchDate(inq.createdAt, true, language)}
+                    </span>
                   </div>
-                  {inq.message && <p className="text-[#57534E] dark:text-[#D1D5DB]">{inq.message}</p>}
+                  {inq.message && (
+                    <p className="text-[#57534E] dark:text-[#D1D5DB]">
+                      {inq.message}
+                    </p>
+                  )}
                 </div>
                 <button
                   type="button"
-                  onClick={() => void markAdInquiryReviewed(inq.id, !inq.reviewed)}
+                  onClick={() =>
+                    void markAdInquiryReviewed(inq.id, !inq.reviewed)
+                  }
                   className={`px-3 py-1.5 font-semibold shrink-0 ${
                     inq.reviewed
-                      ? 'border border-[#D6CEBE] dark:border-[#2C333F]'
-                      : 'bg-[#102A43] text-white'
+                      ? "border border-[#D6CEBE] dark:border-[#2C333F]"
+                      : "bg-[#102A43] text-white"
                   }`}
                 >
-                  {inq.reviewed ? 'Traité ✓' : 'Marquer traité'}
+                  {inq.reviewed ? "Traité ✓" : "Marquer traité"}
                 </button>
               </div>
             ))
@@ -235,15 +276,17 @@ export const CmsSubscriptionsModule: React.FC = () => {
 
   const formRef = useRef<HTMLFormElement | null>(null);
   const [editingPlanId, setEditingPlanId] = useState<string | null>(null);
-  const [name, setName] = useState('');
-  const [tagline, setTagline] = useState('');
-  const [monthlyPrice, setMonthlyPrice] = useState('4');
-  const [annualPrice, setAnnualPrice] = useState('40');
+  const [name, setName] = useState("");
+  const [tagline, setTagline] = useState("");
+  const [monthlyPrice, setMonthlyPrice] = useState("4");
+  const [annualPrice, setAnnualPrice] = useState("40");
   const [highlighted, setHighlighted] = useState(false);
-  const [features, setFeatures] = useState<string[]>(['']);
+  const [features, setFeatures] = useState<string[]>([""]);
   const [submitting, setSubmitting] = useState(false);
   const [busyPlanId, setBusyPlanId] = useState<string | null>(null);
-  const [confirmDeletePlanId, setConfirmDeletePlanId] = useState<string | null>(null);
+  const [confirmDeletePlanId, setConfirmDeletePlanId] = useState<string | null>(
+    null,
+  );
 
   const activeCount =
     cmsAnalytics?.kpis.activeSubscribers ??
@@ -256,12 +299,12 @@ export const CmsSubscriptionsModule: React.FC = () => {
         .reduce(
           (acc, s) =>
             acc +
-            (s.billingCycle === 'annual'
+            (s.billingCycle === "annual"
               ? Number(s.plan.annualPrice) / 12
               : Number(s.plan.monthlyPrice)),
-          0
+          0,
         ),
-    [cmsSubscriptions]
+    [cmsSubscriptions],
   );
 
   const subscribersByPlan = useMemo(() => {
@@ -278,37 +321,39 @@ export const CmsSubscriptionsModule: React.FC = () => {
 
   const resetForm = () => {
     setEditingPlanId(null);
-    setName('');
-    setTagline('');
-    setMonthlyPrice('4');
-    setAnnualPrice('40');
+    setName("");
+    setTagline("");
+    setMonthlyPrice("4");
+    setAnnualPrice("40");
     setHighlighted(false);
-    setFeatures(['']);
+    setFeatures([""]);
   };
 
   const startEditPlan = (plan: SubscriptionPlan) => {
     setEditingPlanId(plan.id);
     setName(plan.name);
-    setTagline(plan.tagline || '');
+    setTagline(plan.tagline || "");
     setMonthlyPrice(String(plan.monthlyPrice));
     setAnnualPrice(String(plan.annualPrice));
     setHighlighted(Boolean(plan.highlighted));
-    setFeatures(plan.features.length > 0 ? [...plan.features] : ['']);
+    setFeatures(plan.features.length > 0 ? [...plan.features] : [""]);
     setConfirmDeletePlanId(null);
-    formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   const handleFeatureChange = (index: number, value: string) => {
-    setFeatures((prev) => prev.map((item, idx) => (idx === index ? value : item)));
+    setFeatures((prev) =>
+      prev.map((item, idx) => (idx === index ? value : item)),
+    );
   };
 
   const handleAddFeatureRow = () => {
-    setFeatures((prev) => (prev.length >= 15 ? prev : [...prev, '']));
+    setFeatures((prev) => (prev.length >= 15 ? prev : [...prev, ""]));
   };
 
   const handleRemoveFeatureRow = (index: number) => {
     setFeatures((prev) => {
-      if (prev.length <= 1) return [''];
+      if (prev.length <= 1) return [""];
       return prev.filter((_, idx) => idx !== index);
     });
   };
@@ -319,7 +364,7 @@ export const CmsSubscriptionsModule: React.FC = () => {
 
     const cleanName = name.trim();
     if (!cleanName) {
-      pushToast('Veuillez saisir un nom pour la formule.', 'warning');
+      pushToast("Veuillez saisir un nom pour la formule.", "warning");
       return;
     }
 
@@ -333,7 +378,10 @@ export const CmsSubscriptionsModule: React.FC = () => {
       monthlyNum > 9999.99 ||
       annualNum > 9999.99
     ) {
-      pushToast('Les tarifs doivent être des montants valides entre 0 et 9 999,99 €.', 'warning');
+      pushToast(
+        "Les tarifs doivent être des montants valides entre 0 et 9 999,99 HTG.",
+        "warning",
+      );
       return;
     }
 
@@ -392,9 +440,12 @@ export const CmsSubscriptionsModule: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-editorial text-3xl font-bold">Abonnements et lecteurs</h1>
+          <h1 className="font-editorial text-3xl font-bold">
+            Abonnements et lecteurs
+          </h1>
           <p className="text-xs text-[#57534E] mt-1">
-            Configurez librement vos formules tarifaires, leurs avantages et la formule mise en avant sur le site public.
+            Configurez librement vos formules tarifaires, leurs avantages et la
+            formule mise en avant sur le site public.
           </p>
         </div>
       </div>
@@ -409,13 +460,16 @@ export const CmsSubscriptionsModule: React.FC = () => {
         <div className="p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36]">
           <p className="text-[#57534E]">Revenu mensuel estimé</p>
           <p className="font-editorial text-3xl font-bold mt-1 tabular-nums">
-            {formatNumberFr(Math.round(estimatedMrr), language)} €
+            {formatNumberFr(Math.round(estimatedMrr), language)} HTG
           </p>
         </div>
         <div className="p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36]">
           <p className="text-[#57534E]">Inscrits newsletters confirmés</p>
           <p className="font-editorial text-3xl font-bold mt-1 tabular-nums">
-            {formatNumberFr(cmsAnalytics?.kpis.confirmedNewsletterSubscribers ?? 0, language)}
+            {formatNumberFr(
+              cmsAnalytics?.kpis.confirmedNewsletterSubscribers ?? 0,
+              language,
+            )}
           </p>
         </div>
       </div>
@@ -428,7 +482,9 @@ export const CmsSubscriptionsModule: React.FC = () => {
         >
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#E2DDD3] dark:border-[#262C36]">
             <h2 className="font-editorial text-xl font-bold">
-              {editingPlanId ? 'Modifier la formule d’abonnement' : 'Créer une nouvelle formule d’abonnement'}
+              {editingPlanId
+                ? "Modifier la formule d’abonnement"
+                : "Créer une nouvelle formule d’abonnement"}
             </h2>
             {editingPlanId && (
               <button
@@ -443,7 +499,9 @@ export const CmsSubscriptionsModule: React.FC = () => {
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
             <label className="space-y-1 block">
-              <span className="font-semibold text-[#57534E]">Nom de la formule *</span>
+              <span className="font-semibold text-[#57534E]">
+                Nom de la formule *
+              </span>
               <input
                 type="text"
                 required
@@ -466,7 +524,9 @@ export const CmsSubscriptionsModule: React.FC = () => {
               />
             </label>
             <label className="space-y-1 block">
-              <span className="font-semibold text-[#57534E]">Tarif mensuel (€) *</span>
+              <span className="font-semibold text-[#57534E]">
+                Tarif mensuel (HTG) *
+              </span>
               <input
                 type="number"
                 required
@@ -479,7 +539,9 @@ export const CmsSubscriptionsModule: React.FC = () => {
               />
             </label>
             <label className="space-y-1 block">
-              <span className="font-semibold text-[#57534E]">Tarif annuel (€) *</span>
+              <span className="font-semibold text-[#57534E]">
+                Tarif annuel (HTG) *
+              </span>
               <input
                 type="number"
                 required
@@ -495,7 +557,9 @@ export const CmsSubscriptionsModule: React.FC = () => {
 
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-semibold text-[#57534E]">Avantages inclus ({features.length}/15)</span>
+              <span className="font-semibold text-[#57534E]">
+                Avantages inclus ({features.length}/15)
+              </span>
               <button
                 type="button"
                 disabled={features.length >= 15}
@@ -507,7 +571,10 @@ export const CmsSubscriptionsModule: React.FC = () => {
             </div>
             <div className="space-y-2">
               {features.map((feat, idx) => (
-                <div key={`plan-feat-${idx}`} className="flex items-center gap-2">
+                <div
+                  key={`plan-feat-${idx}`}
+                  className="flex items-center gap-2"
+                >
                   <input
                     type="text"
                     maxLength={220}
@@ -536,7 +603,10 @@ export const CmsSubscriptionsModule: React.FC = () => {
                 checked={highlighted}
                 onChange={(e) => setHighlighted(e.target.checked)}
               />
-              <span>Mettre cette formule en avant (« En vedette ») sur la page Abonnement</span>
+              <span>
+                Mettre cette formule en avant (« En vedette ») sur la page
+                Abonnement
+              </span>
             </label>
             <button
               type="submit"
@@ -544,10 +614,10 @@ export const CmsSubscriptionsModule: React.FC = () => {
               className="px-5 py-2 bg-[#102A43] text-white font-semibold hover:bg-[#163A5F] disabled:opacity-60"
             >
               {submitting
-                ? 'Enregistrement...'
+                ? "Enregistrement..."
                 : editingPlanId
-                  ? 'Enregistrer les modifications'
-                  : 'Créer la formule'}
+                  ? "Enregistrer les modifications"
+                  : "Créer la formule"}
             </button>
           </div>
         </form>
@@ -555,12 +625,16 @@ export const CmsSubscriptionsModule: React.FC = () => {
 
       {plans.length === 0 ? (
         <div className="p-6 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] text-xs text-[#57534E]">
-          Aucune formule d’abonnement n’est configurée pour le moment. Utilisez le formulaire ci-dessus pour en créer une.
+          Aucune formule d’abonnement n’est configurée pour le moment. Utilisez
+          le formulaire ci-dessus pour en créer une.
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {plans.map((plan) => {
-            const counts = subscribersByPlan[plan.id] || { active: 0, total: 0 };
+            const counts = subscribersByPlan[plan.id] || {
+              active: 0,
+              total: 0,
+            };
             const isBusy = busyPlanId === plan.id;
             const isConfirmingDelete = confirmDeletePlanId === plan.id;
             return (
@@ -568,13 +642,15 @@ export const CmsSubscriptionsModule: React.FC = () => {
                 key={plan.id}
                 className={`p-5 bg-white dark:bg-[#151921] border text-xs flex flex-col justify-between gap-4 ${
                   plan.highlighted
-                    ? 'border-[#102A43] dark:border-sky-400'
-                    : 'border-[#E2DDD3] dark:border-[#262C36]'
+                    ? "border-[#102A43] dark:border-sky-400"
+                    : "border-[#E2DDD3] dark:border-[#262C36]"
                 }`}
               >
                 <div className="space-y-2.5">
                   <div className="flex items-start justify-between gap-2">
-                    <h2 className="font-editorial text-xl font-bold">{plan.name}</h2>
+                    <h2 className="font-editorial text-xl font-bold">
+                      {plan.name}
+                    </h2>
                     {plan.highlighted && (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#102A43] text-white text-[10px] font-semibold shrink-0">
                         <Star className="w-3 h-3 fill-current" /> En vedette
@@ -582,15 +658,22 @@ export const CmsSubscriptionsModule: React.FC = () => {
                     )}
                   </div>
                   <p className="tabular-nums font-semibold text-sm">
-                    {formatNumberFr(plan.monthlyPrice, language)} € / mois ·{' '}
-                    {formatNumberFr(plan.annualPrice, language)} € / an
+                    {formatNumberFr(plan.monthlyPrice, language)} HTG / mois ·{" "}
+                    {formatNumberFr(plan.annualPrice, language)} HTG / an
                   </p>
-                  {plan.tagline && <p className="text-[#57534E]">{plan.tagline}</p>}
+                  {plan.tagline && (
+                    <p className="text-[#57534E]">{plan.tagline}</p>
+                  )}
                   {plan.features.length > 0 && (
                     <ul className="pt-2 border-t border-[#E2DDD3] dark:border-[#262C36] space-y-1 text-[#57534E] dark:text-[#D1D5DB]">
                       {plan.features.map((feat, idx) => (
-                        <li key={`${plan.id}-f-${idx}`} className="flex items-start gap-1.5">
-                          <span className="text-[#102A43] dark:text-sky-300 font-bold">·</span>
+                        <li
+                          key={`${plan.id}-f-${idx}`}
+                          className="flex items-start gap-1.5"
+                        >
+                          <span className="text-[#102A43] dark:text-sky-300 font-bold">
+                            ·
+                          </span>
                           <span>{feat}</span>
                         </li>
                       ))}
@@ -618,12 +701,14 @@ export const CmsSubscriptionsModule: React.FC = () => {
                         onClick={() => void handleToggleHighlight(plan)}
                         className={`inline-flex items-center gap-1 px-2.5 py-1.5 border ${
                           plan.highlighted
-                            ? 'border-[#102A43] bg-[#102A43] text-white'
-                            : 'border-[#D6CEBE] dark:border-[#2C333F] hover:border-[#102A43]'
+                            ? "border-[#102A43] bg-[#102A43] text-white"
+                            : "border-[#D6CEBE] dark:border-[#2C333F] hover:border-[#102A43]"
                         }`}
                       >
-                        <Star className="w-3 h-3" />{' '}
-                        {plan.highlighted ? 'Retirer vedette' : 'Mettre en avant'}
+                        <Star className="w-3 h-3" />{" "}
+                        {plan.highlighted
+                          ? "Retirer vedette"
+                          : "Mettre en avant"}
                       </button>
                       {counts.total === 0 && !isConfirmingDelete && (
                         <button
@@ -639,13 +724,16 @@ export const CmsSubscriptionsModule: React.FC = () => {
 
                     {counts.total > 0 && (
                       <p className="text-[11px] text-[#57534E]">
-                        Formule liée à des abonnements lecteurs : modifiable, non supprimable.
+                        Formule liée à des abonnements lecteurs : modifiable,
+                        non supprimable.
                       </p>
                     )}
 
                     {isConfirmingDelete && (
                       <div className="flex items-center justify-between gap-2 p-2 bg-[#FEF2F2] dark:bg-[#2A1215] border border-[#B91C1C]/40">
-                        <span className="text-[#B91C1C] font-semibold">Supprimer « {plan.name} » ?</span>
+                        <span className="text-[#B91C1C] font-semibold">
+                          Supprimer « {plan.name} » ?
+                        </span>
                         <div className="flex items-center gap-1.5">
                           <button
                             type="button"
@@ -653,7 +741,7 @@ export const CmsSubscriptionsModule: React.FC = () => {
                             onClick={() => void handleDeletePlan(plan.id)}
                             className="px-2.5 py-1 bg-[#B91C1C] text-white font-semibold"
                           >
-                            {isBusy ? 'Suppression...' : 'Confirmer'}
+                            {isBusy ? "Suppression..." : "Confirmer"}
                           </button>
                           <button
                             type="button"
@@ -696,14 +784,24 @@ export const CmsSubscriptionsModule: React.FC = () => {
               cmsSubscriptions.map((sub) => (
                 <tr key={sub.id}>
                   <td className="p-3">
-                    <p className="font-semibold">{sub.userName || sub.userEmail}</p>
+                    <p className="font-semibold">
+                      {sub.userName || sub.userEmail}
+                    </p>
                     <p className="text-[#57534E]">{sub.userEmail}</p>
                   </td>
                   <td className="p-3 font-medium">{sub.plan.name}</td>
-                  <td className="p-3">{sub.billingCycle === 'annual' ? 'Annuelle' : 'Mensuelle'}</td>
                   <td className="p-3">
-                    <span className={sub.isActive ? 'text-emerald-700 dark:text-emerald-400 font-semibold' : 'text-[#57534E]'}>
-                      {sub.isActive ? 'Actif' : 'Résilié'}
+                    {sub.billingCycle === "annual" ? "Annuelle" : "Mensuelle"}
+                  </td>
+                  <td className="p-3">
+                    <span
+                      className={
+                        sub.isActive
+                          ? "text-emerald-700 dark:text-emerald-400 font-semibold"
+                          : "text-[#57534E]"
+                      }
+                    >
+                      {sub.isActive ? "Actif" : "Résilié"}
                     </span>
                   </td>
                   <td className="p-3 text-right tabular-nums">
@@ -721,7 +819,8 @@ export const CmsSubscriptionsModule: React.FC = () => {
 
 /* 16. STATISTIQUES COMPLÈTES (API /cms/analytics/) */
 export const CmsAnalyticsModule: React.FC = () => {
-  const { publishedArticles, categories, cmsAnalytics, language } = useEditorial();
+  const { publishedArticles, categories, cmsAnalytics, language } =
+    useEditorial();
 
   const categoryPerf = useMemo(() => {
     if (cmsAnalytics?.byCategory && cmsAnalytics.byCategory.length > 0) {
@@ -745,7 +844,7 @@ export const CmsAnalyticsModule: React.FC = () => {
         visiteurs: d.visitors,
         pagesVues: d.pageViews,
       })),
-    [cmsAnalytics]
+    [cmsAnalytics],
   );
 
   const topArticles = useMemo(() => {
@@ -767,7 +866,9 @@ export const CmsAnalyticsModule: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <h1 className="font-editorial text-3xl font-bold">Statistiques d’audience</h1>
+      <h1 className="font-editorial text-3xl font-bold">
+        Statistiques d’audience
+      </h1>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
         <div className="p-4 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36]">
@@ -779,7 +880,10 @@ export const CmsAnalyticsModule: React.FC = () => {
         <div className="p-4 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36]">
           <p className="text-[#57534E]">Articles publiés</p>
           <p className="font-editorial text-3xl font-bold mt-1 tabular-nums">
-            {formatNumberFr(cmsAnalytics?.kpis.publishedArticles ?? publishedArticles.length, language)}
+            {formatNumberFr(
+              cmsAnalytics?.kpis.publishedArticles ?? publishedArticles.length,
+              language,
+            )}
           </p>
         </div>
         <div className="p-4 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36]">
@@ -798,7 +902,9 @@ export const CmsAnalyticsModule: React.FC = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36]">
-          <h2 className="font-editorial text-lg font-bold mb-4">Visiteurs et pages vues</h2>
+          <h2 className="font-editorial text-lg font-bold mb-4">
+            Visiteurs et pages vues
+          </h2>
           {series.length === 0 ? (
             <div className="h-60 flex items-center justify-center text-xs text-[#57534E]">
               Aucune donnée de série journalière enregistrée.
@@ -811,8 +917,20 @@ export const CmsAnalyticsModule: React.FC = () => {
                   <XAxis dataKey="day" tick={{ fontSize: 12 }} />
                   <YAxis tick={{ fontSize: 11 }} width={55} />
                   <Tooltip />
-                  <Line type="monotone" dataKey="visiteurs" name="Visiteurs" stroke="#102A43" strokeWidth={2} />
-                  <Line type="monotone" dataKey="pagesVues" name="Pages vues" stroke="#B91C1C" strokeWidth={2} />
+                  <Line
+                    type="monotone"
+                    dataKey="visiteurs"
+                    name="Visiteurs"
+                    stroke="#102A43"
+                    strokeWidth={2}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="pagesVues"
+                    name="Pages vues"
+                    stroke="#B91C1C"
+                    strokeWidth={2}
+                  />
                 </LineChart>
               </ResponsiveContainer>
             </div>
@@ -820,7 +938,9 @@ export const CmsAnalyticsModule: React.FC = () => {
         </div>
 
         <div className="p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36]">
-          <h2 className="font-editorial text-lg font-bold mb-4">Lectures cumulées par rubrique</h2>
+          <h2 className="font-editorial text-lg font-bold mb-4">
+            Lectures cumulées par rubrique
+          </h2>
           <div className="h-60 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={categoryPerf}>
@@ -836,12 +956,16 @@ export const CmsAnalyticsModule: React.FC = () => {
       </div>
 
       <div className="p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36]">
-        <h2 className="font-editorial text-lg font-bold mb-3">Articles les plus lus</h2>
+        <h2 className="font-editorial text-lg font-bold mb-3">
+          Articles les plus lus
+        </h2>
         <div className="divide-y divide-[#E2DDD3] dark:divide-[#262C36] text-xs">
           {topArticles.map((art) => (
             <div key={art.id} className="py-2.5 flex justify-between gap-4">
               <span className="font-medium">{art.title}</span>
-              <span className="tabular-nums font-bold shrink-0">{formatNumberFr(art.views, language)} vues</span>
+              <span className="tabular-nums font-bold shrink-0">
+                {formatNumberFr(art.views, language)} vues
+              </span>
             </div>
           ))}
         </div>
@@ -868,27 +992,27 @@ export const CmsUsersRolesModule: React.FC = () => {
   const roles = Object.keys(texts.roles) as UserRoleId[];
   const assignableRoles = useMemo(
     () =>
-      authUser?.role === 'administrateur'
+      authUser?.role === "administrateur"
         ? roles
-        : roles.filter((r) => r !== 'administrateur'),
-    [authUser?.role, roles]
+        : roles.filter((r) => r !== "administrateur"),
+    [authUser?.role, roles],
   );
 
-  const isAdmin = authUser?.role === 'administrateur';
-  const [newFullName, setNewFullName] = useState('');
-  const [newEmail, setNewEmail] = useState('');
-  const [newRole, setNewRole] = useState<UserRoleId>('journaliste');
-  const [newPassword, setNewPassword] = useState('');
+  const isAdmin = authUser?.role === "administrateur";
+  const [newFullName, setNewFullName] = useState("");
+  const [newEmail, setNewEmail] = useState("");
+  const [newRole, setNewRole] = useState<UserRoleId>("journaliste");
+  const [newPassword, setNewPassword] = useState("");
   const [newAllowGoogleLogin, setNewAllowGoogleLogin] = useState(false);
   const [creatingUser, setCreatingUser] = useState(false);
   const [createUserError, setCreateUserError] = useState<string | null>(null);
   const [createResetCounter, setCreateResetCounter] = useState(0);
 
-  const [jobTitle, setJobTitle] = useState('');
-  const [jobLocation, setJobLocation] = useState('');
-  const [jobTeam, setJobTeam] = useState('Rédaction');
-  const [jobContract, setJobContract] = useState('CDI');
-  const [jobDesc, setJobDesc] = useState('');
+  const [jobTitle, setJobTitle] = useState("");
+  const [jobLocation, setJobLocation] = useState("");
+  const [jobTeam, setJobTeam] = useState("Rédaction");
+  const [jobContract, setJobContract] = useState("CDI");
+  const [jobDesc, setJobDesc] = useState("");
 
   const handleCreateJob = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -897,16 +1021,17 @@ export const CmsUsersRolesModule: React.FC = () => {
       title: jobTitle.trim(),
       location: jobLocation.trim(),
       team: jobTeam.trim(),
-      contractType: jobContract.trim() || 'CDI',
+      contractType: jobContract.trim() || "CDI",
       description: jobDesc.trim(),
     });
-    setJobTitle('');
-    setJobDesc('');
+    setJobTitle("");
+    setJobDesc("");
   };
 
   const newUserPwdEval = useMemo(
-    () => evaluatePassword(newPassword, { email: newEmail, fullName: newFullName }),
-    [newPassword, newEmail, newFullName]
+    () =>
+      evaluatePassword(newPassword, { email: newEmail, fullName: newFullName }),
+    [newPassword, newEmail, newFullName],
   );
 
   const hasPasswordInput = newPassword.length > 0;
@@ -914,7 +1039,9 @@ export const CmsUsersRolesModule: React.FC = () => {
     permissions.canManageUsers &&
     Boolean(newFullName.trim()) &&
     Boolean(newEmail.trim()) &&
-    (hasPasswordInput ? newUserPwdEval.isValid : isAdmin && newAllowGoogleLogin);
+    (hasPasswordInput
+      ? newUserPwdEval.isValid
+      : isAdmin && newAllowGoogleLogin);
 
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -926,18 +1053,20 @@ export const CmsUsersRolesModule: React.FC = () => {
         email: newEmail.trim(),
         fullName: newFullName.trim(),
         role: newRole,
-        password: hasPasswordInput ? newPassword : '',
+        password: hasPasswordInput ? newPassword : "",
         allowGoogleLogin: isAdmin ? newAllowGoogleLogin : false,
       });
-      setNewFullName('');
-      setNewEmail('');
-      setNewRole('journaliste');
-      setNewPassword('');
+      setNewFullName("");
+      setNewEmail("");
+      setNewRole("journaliste");
+      setNewPassword("");
       setNewAllowGoogleLogin(false);
       setCreateResetCounter((c) => c + 1);
     } catch (err) {
       setCreateUserError(
-        err instanceof ApiError ? err.message : 'Impossible de créer le compte utilisateur.'
+        err instanceof ApiError
+          ? err.message
+          : "Impossible de créer le compte utilisateur.",
       );
     } finally {
       setCreatingUser(false);
@@ -947,9 +1076,12 @@ export const CmsUsersRolesModule: React.FC = () => {
   return (
     <div className="space-y-8">
       <div className="space-y-4">
-        <h1 className="font-editorial text-3xl font-bold">Utilisateurs, rôles et permissions</h1>
+        <h1 className="font-editorial text-3xl font-bold">
+          Utilisateurs, rôles et permissions
+        </h1>
         <p className="text-sm text-[#57534E]">
-          Attribuez les rôles éditoriaux et contrôlez l’état des comptes enregistrés. Les droits sont appliqués côté serveur à chaque requête.
+          Attribuez les rôles éditoriaux et contrôlez l’état des comptes
+          enregistrés. Les droits sont appliqués côté serveur à chaque requête.
         </p>
 
         {permissions.canManageUsers && (
@@ -957,7 +1089,9 @@ export const CmsUsersRolesModule: React.FC = () => {
             onSubmit={handleCreateUser}
             className="p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-4 text-xs w-full"
           >
-            <h2 className="font-editorial text-xl font-bold">Créer un utilisateur</h2>
+            <h2 className="font-editorial text-xl font-bold">
+              Créer un utilisateur
+            </h2>
             {createUserError && (
               <div className="p-3 bg-red-50 dark:bg-red-950/30 border border-red-300 dark:border-red-800 text-[#B91C1C] dark:text-red-300">
                 {createUserError}
@@ -965,7 +1099,9 @@ export const CmsUsersRolesModule: React.FC = () => {
             )}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <label className="block">
-                <span className="text-[#57534E] dark:text-[#9CA3AF] block mb-1">Nom complet</span>
+                <span className="text-[#57534E] dark:text-[#9CA3AF] block mb-1">
+                  Nom complet
+                </span>
                 <input
                   type="text"
                   required
@@ -976,7 +1112,9 @@ export const CmsUsersRolesModule: React.FC = () => {
                 />
               </label>
               <label className="block">
-                <span className="text-[#57534E] dark:text-[#9CA3AF] block mb-1">Courriel professionnel</span>
+                <span className="text-[#57534E] dark:text-[#9CA3AF] block mb-1">
+                  Courriel professionnel
+                </span>
                 <input
                   type="email"
                   required
@@ -988,7 +1126,9 @@ export const CmsUsersRolesModule: React.FC = () => {
               </label>
             </div>
             <label className="block">
-              <span className="text-[#57534E] dark:text-[#9CA3AF] block mb-1">Rôle attribué</span>
+              <span className="text-[#57534E] dark:text-[#9CA3AF] block mb-1">
+                Rôle attribué
+              </span>
               <select
                 value={newRole}
                 onChange={(e) => setNewRole(e.target.value as UserRoleId)}
@@ -1010,7 +1150,8 @@ export const CmsUsersRolesModule: React.FC = () => {
                   className="mt-0.5"
                 />
                 <span>
-                  Autoriser la connexion via Google (pré-accréditation Google Workspace / rédaction, sans mot de passe obligatoire)
+                  Autoriser la connexion via Google (pré-accréditation Google
+                  Workspace / rédaction, sans mot de passe obligatoire)
                 </span>
               </label>
             )}
@@ -1018,8 +1159,8 @@ export const CmsUsersRolesModule: React.FC = () => {
               <label className="block">
                 <span className="text-[#57534E] dark:text-[#9CA3AF] block mb-1">
                   {isAdmin && newAllowGoogleLogin
-                    ? 'Mot de passe initial (optionnel si connexion Google autorisée)'
-                    : 'Mot de passe initial (8 caractères minimum)'}
+                    ? "Mot de passe initial (optionnel si connexion Google autorisée)"
+                    : "Mot de passe initial (8 caractères minimum)"}
                 </span>
                 <PasswordInput
                   required={!(isAdmin && newAllowGoogleLogin)}
@@ -1044,14 +1185,22 @@ export const CmsUsersRolesModule: React.FC = () => {
               <button
                 type="submit"
                 disabled={creatingUser || !canCreateUser}
-                aria-describedby={!canCreateUser ? 'cms-create-user-help' : undefined}
+                aria-describedby={
+                  !canCreateUser ? "cms-create-user-help" : undefined
+                }
                 className="px-5 py-2.5 bg-[#102A43] text-white font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {creatingUser ? 'Création en cours...' : 'Créer le compte utilisateur'}
+                {creatingUser
+                  ? "Création en cours..."
+                  : "Créer le compte utilisateur"}
               </button>
               {!canCreateUser && (
-                <p id="cms-create-user-help" className="text-[11px] text-[#57534E] dark:text-[#9CA3AF]">
-                  Renseignez le nom, le courriel et un mot de passe conforme (ou autorisez Google si administrateur).
+                <p
+                  id="cms-create-user-help"
+                  className="text-[11px] text-[#57534E] dark:text-[#9CA3AF]"
+                >
+                  Renseignez le nom, le courriel et un mot de passe conforme (ou
+                  autorisez Google si administrateur).
                 </p>
               )}
             </div>
@@ -1086,14 +1235,16 @@ export const CmsUsersRolesModule: React.FC = () => {
                         <p className="text-[#57534E]">{u.email}</p>
                       </td>
                       <td className="p-3">
-                        {u.emailVerified ? 'Vérifié' : 'En attente'}
+                        {u.emailVerified ? "Vérifié" : "En attente"}
                       </td>
                       <td className="p-3">
                         <select
                           disabled={!permissions.canManageUsers || isSelf}
                           value={u.role}
                           onChange={(e) =>
-                            void updateCmsUserRole(u.id, { role: e.target.value as UserRoleId })
+                            void updateCmsUserRole(u.id, {
+                              role: e.target.value as UserRoleId,
+                            })
                           }
                           className="px-2.5 py-1.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent disabled:opacity-60"
                         >
@@ -1105,27 +1256,31 @@ export const CmsUsersRolesModule: React.FC = () => {
                         </select>
                       </td>
                       <td className="p-3">
-                        {u.role === 'lecteur' ? (
-                          <span className="text-[#57534E]">Autorisé (Lecteur)</span>
+                        {u.role === "lecteur" ? (
+                          <span className="text-[#57534E]">
+                            Autorisé (Lecteur)
+                          </span>
                         ) : (
                           <button
                             type="button"
                             disabled={!isAdmin || isSelf}
                             onClick={() =>
-                              void updateCmsUserRole(u.id, { allowGoogleLogin: !u.allowGoogleLogin })
+                              void updateCmsUserRole(u.id, {
+                                allowGoogleLogin: !u.allowGoogleLogin,
+                              })
                             }
                             title={
                               isAdmin
-                                ? 'Activer ou bloquer la connexion Google pour ce compte rédactionnel'
-                                : 'Seul un administrateur peut autoriser Google pour la rédaction'
+                                ? "Activer ou bloquer la connexion Google pour ce compte rédactionnel"
+                                : "Seul un administrateur peut autoriser Google pour la rédaction"
                             }
                             className={`px-2.5 py-1 font-semibold disabled:opacity-50 ${
                               u.allowGoogleLogin
-                                ? 'bg-[#102A43] text-white'
-                                : 'border border-[#D6CEBE] dark:border-[#2C333F] text-[#57534E]'
+                                ? "bg-[#102A43] text-white"
+                                : "border border-[#D6CEBE] dark:border-[#2C333F] text-[#57534E]"
                             }`}
                           >
-                            {u.allowGoogleLogin ? 'Autorisé' : 'Bloqué'}
+                            {u.allowGoogleLogin ? "Autorisé" : "Bloqué"}
                           </button>
                         )}
                       </td>
@@ -1133,14 +1288,18 @@ export const CmsUsersRolesModule: React.FC = () => {
                         <button
                           type="button"
                           disabled={!permissions.canManageUsers || isSelf}
-                          onClick={() => void updateCmsUserRole(u.id, { isActive: !u.isActive })}
+                          onClick={() =>
+                            void updateCmsUserRole(u.id, {
+                              isActive: !u.isActive,
+                            })
+                          }
                           className={`px-3 py-1 font-semibold disabled:opacity-50 ${
                             u.isActive
-                              ? 'bg-[#14532D] text-white'
-                              : 'border border-[#B91C1C] text-[#B91C1C]'
+                              ? "bg-[#14532D] text-white"
+                              : "border border-[#B91C1C] text-[#B91C1C]"
                           }`}
                         >
-                          {u.isActive ? 'Actif' : 'Suspendu'}
+                          {u.isActive ? "Actif" : "Suspendu"}
                         </button>
                       </td>
                     </tr>
@@ -1154,7 +1313,9 @@ export const CmsUsersRolesModule: React.FC = () => {
 
       {/* Matrice de référence RBAC (lecture seule) */}
       <div className="space-y-3">
-        <h2 className="font-editorial text-xl font-bold">Matrice des droits par rôle</h2>
+        <h2 className="font-editorial text-xl font-bold">
+          Matrice des droits par rôle
+        </h2>
         <div className="overflow-x-auto bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36]">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
@@ -1175,13 +1336,15 @@ export const CmsUsersRolesModule: React.FC = () => {
                 return (
                   <tr key={r}>
                     <td className="p-3 font-semibold">{texts.roles[r]}</td>
-                    <td className="p-3">{p.canWrite ? 'Oui' : '—'}</td>
-                    <td className="p-3">{p.canReview ? 'Oui' : '—'}</td>
-                    <td className="p-3">{p.canPublish ? 'Oui' : '—'}</td>
-                    <td className="p-3">{p.canModerateComments ? 'Oui' : '—'}</td>
-                    <td className="p-3">{p.canManageAds ? 'Oui' : '—'}</td>
-                    <td className="p-3">{p.canManageUsers ? 'Oui' : '—'}</td>
-                    <td className="p-3">{p.canEditSettings ? 'Oui' : '—'}</td>
+                    <td className="p-3">{p.canWrite ? "Oui" : "—"}</td>
+                    <td className="p-3">{p.canReview ? "Oui" : "—"}</td>
+                    <td className="p-3">{p.canPublish ? "Oui" : "—"}</td>
+                    <td className="p-3">
+                      {p.canModerateComments ? "Oui" : "—"}
+                    </td>
+                    <td className="p-3">{p.canManageAds ? "Oui" : "—"}</td>
+                    <td className="p-3">{p.canManageUsers ? "Oui" : "—"}</td>
+                    <td className="p-3">{p.canEditSettings ? "Oui" : "—"}</td>
                   </tr>
                 );
               })}
@@ -1192,13 +1355,17 @@ export const CmsUsersRolesModule: React.FC = () => {
 
       {permissions.canManageUsers && (
         <section className="space-y-6 pt-6 border-t border-[#E2DDD3] dark:border-[#262C36]">
-          <h2 className="font-editorial text-2xl font-bold">Offres d’emploi & Candidatures</h2>
+          <h2 className="font-editorial text-2xl font-bold">
+            Offres d’emploi & Candidatures
+          </h2>
 
           <form
             onSubmit={handleCreateJob}
             className="p-5 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-3 text-xs w-full"
           >
-            <h3 className="font-editorial text-lg font-bold">Publier une offre sur /carrieres</h3>
+            <h3 className="font-editorial text-lg font-bold">
+              Publier une offre sur /carrieres
+            </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <input
                 type="text"
@@ -1239,14 +1406,20 @@ export const CmsUsersRolesModule: React.FC = () => {
               placeholder="Descriptif court de la mission..."
               className="w-full px-3 py-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
             />
-            <button type="submit" className="px-4 py-2 bg-[#102A43] text-white font-semibold">
+            <button
+              type="submit"
+              className="px-4 py-2 bg-[#102A43] text-white font-semibold"
+            >
               Publier l’offre
             </button>
           </form>
 
           <div className="bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] divide-y divide-[#E2DDD3] dark:divide-[#262C36] text-xs">
             {cmsJobOpenings.map((job) => (
-              <div key={job.id} className="p-4 flex items-center justify-between gap-4">
+              <div
+                key={job.id}
+                className="p-4 flex items-center justify-between gap-4"
+              >
                 <div>
                   <p className="font-bold text-sm">{job.title}</p>
                   <p className="text-[#57534E]">
@@ -1258,11 +1431,11 @@ export const CmsUsersRolesModule: React.FC = () => {
                   onClick={() => void toggleJobOpening(job.id, !job.isActive)}
                   className={`px-3 py-1.5 font-semibold shrink-0 ${
                     job.isActive
-                      ? 'bg-[#14532D] text-white'
-                      : 'border border-[#D6CEBE] dark:border-[#2C333F]'
+                      ? "bg-[#14532D] text-white"
+                      : "border border-[#D6CEBE] dark:border-[#2C333F]"
                   }`}
                 >
-                  {job.isActive ? 'Ouverte' : 'Clôturée'}
+                  {job.isActive ? "Ouverte" : "Clôturée"}
                 </button>
               </div>
             ))}
@@ -1274,27 +1447,41 @@ export const CmsUsersRolesModule: React.FC = () => {
             </h3>
             <div className="bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] divide-y divide-[#E2DDD3] dark:divide-[#262C36] text-xs">
               {cmsJobApplications.length === 0 ? (
-                <p className="p-4 text-[#57534E]">Aucune candidature enregistrée.</p>
+                <p className="p-4 text-[#57534E]">
+                  Aucune candidature enregistrée.
+                </p>
               ) : (
                 cmsJobApplications.map((app) => (
-                  <div key={app.id} className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div
+                    key={app.id}
+                    className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4"
+                  >
                     <div className="space-y-1 max-w-2xl">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-bold text-sm">{app.applicantName}</span>
-                        <span className="text-[#102A43] dark:text-sky-300">{app.email}</span>
-                        <span className="text-[#57534E]">· {app.openingTitle}</span>
+                        <span className="font-bold text-sm">
+                          {app.applicantName}
+                        </span>
+                        <span className="text-[#102A43] dark:text-sky-300">
+                          {app.email}
+                        </span>
+                        <span className="text-[#57534E]">
+                          · {app.openingTitle}
+                        </span>
                       </div>
-                      <p className="text-[#57534E] dark:text-[#D1D5DB]">{app.message}</p>
-                      {app.portfolioUrl && /^https?:\/\//i.test(app.portfolioUrl) && (
-                        <a
-                          href={app.portfolioUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-block underline text-[#102A43] dark:text-sky-300"
-                        >
-                          Consulter le portfolio
-                        </a>
-                      )}
+                      <p className="text-[#57534E] dark:text-[#D1D5DB]">
+                        {app.message}
+                      </p>
+                      {app.portfolioUrl &&
+                        /^https?:\/\//i.test(app.portfolioUrl) && (
+                          <a
+                            href={app.portfolioUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-block underline text-[#102A43] dark:text-sky-300"
+                          >
+                            Consulter le portfolio
+                          </a>
+                        )}
                     </div>
                     <select
                       aria-label={`Statut de la candidature de ${app.applicantName}`}
@@ -1302,7 +1489,7 @@ export const CmsUsersRolesModule: React.FC = () => {
                       onChange={(e) =>
                         void updateJobApplicationStatus(
                           app.id,
-                          e.target.value as JobApplicationStatus
+                          e.target.value as JobApplicationStatus,
                         )
                       }
                       className="px-3 py-1.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent shrink-0"
@@ -1328,14 +1515,22 @@ export const CmsLogsModule: React.FC = () => {
   const { activityLogs, texts, language } = useEditorial();
   return (
     <div className="space-y-6">
-      <h1 className="font-editorial text-3xl font-bold">Journal d’activité éditoriale</h1>
+      <h1 className="font-editorial text-3xl font-bold">
+        Journal d’activité éditoriale
+      </h1>
       <div className="bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] divide-y divide-[#E2DDD3] dark:divide-[#262C36] text-xs">
         {activityLogs.map((log) => (
-          <div key={log.id} className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div
+            key={log.id}
+            className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+          >
             <div>
-              <span className="font-bold">{log.actorName}</span>{' '}
-              <span className="text-[#57534E]">({texts.roles[log.actorRole]})</span> —{' '}
-              <span>{log.action}</span> : <span className="font-medium">{log.target}</span>
+              <span className="font-bold">{log.actorName}</span>{" "}
+              <span className="text-[#57534E]">
+                ({texts.roles[log.actorRole]})
+              </span>{" "}
+              — <span>{log.action}</span> :{" "}
+              <span className="font-medium">{log.target}</span>
               {log.ipAddress && (
                 <span className="ml-2 text-[11px] text-[#57534E] tabular-nums">
                   [IP : {log.ipAddress}]
@@ -1354,7 +1549,14 @@ export const CmsLogsModule: React.FC = () => {
 
 /* 19. CONFIGURATION COMPLÈTE DE LA PLATEFORME */
 export const CmsSettingsModule: React.FC = () => {
-  const { settings, media, texts, updateSettings, uploadMediaAsset, pushToast } = useEditorial();
+  const {
+    settings,
+    media,
+    texts,
+    updateSettings,
+    uploadMediaAsset,
+    pushToast,
+  } = useEditorial();
   const [form, setForm] = useState(settings);
   const [saving, setSaving] = useState(false);
   const [showLogoPicker, setShowLogoPicker] = useState(false);
@@ -1368,37 +1570,49 @@ export const CmsSettingsModule: React.FC = () => {
 
   const handleLogoUpload = async (file: File | null) => {
     if (!file) return;
-    const allowedMimes = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif'];
+    const allowedMimes = [
+      "image/png",
+      "image/jpeg",
+      "image/webp",
+      "image/gif",
+      "image/avif",
+    ];
     const lowerName = file.name.toLowerCase();
     if (
       !allowedMimes.includes(file.type) ||
-      lowerName.endsWith('.svg') ||
-      lowerName.endsWith('.svgz')
+      lowerName.endsWith(".svg") ||
+      lowerName.endsWith(".svgz")
     ) {
-      pushToast('Format image non pris en charge pour le logo (PNG, JPG, WebP, GIF, AVIF uniquement).', 'warning');
+      pushToast(
+        "Format image non pris en charge pour le logo (PNG, JPG, WebP, GIF, AVIF uniquement).",
+        "warning",
+      );
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
-      pushToast('Le fichier du logo ne doit pas dépasser 10 Mo.', 'warning');
+      pushToast("Le fichier du logo ne doit pas dépasser 10 Mo.", "warning");
       return;
     }
     setUploadingLogo(true);
     try {
       const created = await uploadMediaAsset({
-        title: `Logo ${form.magazineName || 'plateforme'}`.trim(),
-        assetType: 'image',
-        caption: 'Logo officiel de la plateforme',
-        credit: form.magazineName || 'Plateforme',
+        title: `Logo ${form.magazineName || "plateforme"}`.trim(),
+        assetType: "image",
+        caption: "Logo officiel de la plateforme",
+        credit: form.magazineName || "Plateforme",
         file,
       });
       if (created?.url) {
         setForm((prev) => ({ ...prev, logoUrl: created.url }));
-        pushToast('Logo téléversé. Enregistrez les paramètres pour l’appliquer partout.', 'success');
+        pushToast(
+          "Logo téléversé. Enregistrez les paramètres pour l’appliquer partout.",
+          "success",
+        );
       }
     } finally {
       setUploadingLogo(false);
       if (logoInputRef.current) {
-        logoInputRef.current.value = '';
+        logoInputRef.current.value = "";
       }
     }
   };
@@ -1407,13 +1621,18 @@ export const CmsSettingsModule: React.FC = () => {
     setForm((prev) => {
       const exists = prev.supportedLanguages.includes(code);
       if (exists && prev.supportedLanguages.length <= 1) {
-        pushToast('Au moins une langue doit rester active sur la plateforme.', 'warning');
+        pushToast(
+          "Au moins une langue doit rester active sur la plateforme.",
+          "warning",
+        );
         return prev;
       }
       const nextSupported = exists
         ? prev.supportedLanguages.filter((l) => l !== code)
         : [...prev.supportedLanguages, code];
-      const nextDefault = nextSupported.includes(prev.defaultLanguage as SupportedLanguage)
+      const nextDefault = nextSupported.includes(
+        prev.defaultLanguage as SupportedLanguage,
+      )
         ? prev.defaultLanguage
         : nextSupported[0];
       return {
@@ -1427,7 +1646,7 @@ export const CmsSettingsModule: React.FC = () => {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.magazineName.trim()) {
-      pushToast('Le nom de la publication est requis.', 'warning');
+      pushToast("Le nom de la publication est requis.", "warning");
       return;
     }
     setSaving(true);
@@ -1435,24 +1654,33 @@ export const CmsSettingsModule: React.FC = () => {
       await updateSettings({
         ...form,
         magazineName: form.magazineName.trim(),
-        supportedLanguages: form.supportedLanguages.includes(form.defaultLanguage as SupportedLanguage)
+        supportedLanguages: form.supportedLanguages.includes(
+          form.defaultLanguage as SupportedLanguage,
+        )
           ? form.supportedLanguages
-          : [form.defaultLanguage as SupportedLanguage, ...form.supportedLanguages],
+          : [
+              form.defaultLanguage as SupportedLanguage,
+              ...form.supportedLanguages,
+            ],
       });
     } finally {
       setSaving(false);
     }
   };
 
-  const imageAssets = media.filter((m) => m.type === 'image' && m.url);
+  const imageAssets = media.filter((m) => m.type === "image" && m.url);
 
   return (
     <div className="space-y-6 w-full">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-editorial text-3xl font-bold">{texts.cms.modules.settings}</h1>
+          <h1 className="font-editorial text-3xl font-bold">
+            {texts.cms.modules.settings}
+          </h1>
           <p className="text-sm text-[#57534E] dark:text-[#9CA3AF] mt-1">
-            Personnalisez librement le nom du média, son identité visuelle, les langues proposées, le bandeau supérieur, les mentions légales et le SEO.
+            Personnalisez librement le nom du média, son identité visuelle, les
+            langues proposées, le bandeau supérieur, les mentions légales et le
+            SEO.
           </p>
         </div>
       </div>
@@ -1461,9 +1689,12 @@ export const CmsSettingsModule: React.FC = () => {
         {/* 1. Identité & Marque */}
         <section className="p-6 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-4">
           <div className="pb-2 border-b border-[#E2DDD3] dark:border-[#262C36]">
-            <h2 className="font-editorial text-xl font-bold">1. Identité &amp; Marque éditoriale</h2>
+            <h2 className="font-editorial text-xl font-bold">
+              1. Identité &amp; Marque éditoriale
+            </h2>
             <p className="text-[#57534E] dark:text-[#9CA3AF]">
-              Ces informations remplacent le titre, la ligne éditoriale et l’identité visuelle partout sur le site public et dans l’en-tête.
+              Ces informations remplacent le titre, la ligne éditoriale et
+              l’identité visuelle partout sur le site public et dans l’en-tête.
             </p>
           </div>
 
@@ -1476,7 +1707,9 @@ export const CmsSettingsModule: React.FC = () => {
                 type="text"
                 required
                 value={form.magazineName}
-                onChange={(e) => setForm({ ...form, magazineName: e.target.value })}
+                onChange={(e) =>
+                  setForm({ ...form, magazineName: e.target.value })
+                }
                 placeholder="Ex. La Tribune Libre, Global Press..."
                 className="w-full p-2.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent text-sm font-semibold"
               />
@@ -1488,7 +1721,9 @@ export const CmsSettingsModule: React.FC = () => {
               <input
                 type="text"
                 value={form.editionLabel}
-                onChange={(e) => setForm({ ...form, editionLabel: e.target.value })}
+                onChange={(e) =>
+                  setForm({ ...form, editionLabel: e.target.value })
+                }
                 placeholder="Ex. Édition numérique internationale"
                 className="w-full p-2.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent text-sm"
               />
@@ -1514,7 +1749,9 @@ export const CmsSettingsModule: React.FC = () => {
               <input
                 type="text"
                 value={form.regionCoverage}
-                onChange={(e) => setForm({ ...form, regionCoverage: e.target.value })}
+                onChange={(e) =>
+                  setForm({ ...form, regionCoverage: e.target.value })
+                }
                 placeholder="Ex. Couverture internationale, Édition régionale..."
                 className="w-full p-2.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent text-sm"
               />
@@ -1533,7 +1770,9 @@ export const CmsSettingsModule: React.FC = () => {
                     onClick={() => setShowLogoPicker((v) => !v)}
                     className="underline text-[#102A43] dark:text-sky-300 font-semibold"
                   >
-                    {showLogoPicker ? 'Fermer la médiathèque' : 'Choisir dans la médiathèque'}
+                    {showLogoPicker
+                      ? "Fermer la médiathèque"
+                      : "Choisir dans la médiathèque"}
                   </button>
                 )}
               </div>
@@ -1552,8 +1791,8 @@ export const CmsSettingsModule: React.FC = () => {
                 }}
                 className={`border-2 border-dashed p-4 transition-colors ${
                   logoDragging
-                    ? 'border-[#B91C1C] bg-[#FAF8F4] dark:bg-[#0D1014]'
-                    : 'border-[#D6CEBE] dark:border-[#2C333F] bg-[#FAF8F4]/60 dark:bg-[#0D1014]/60'
+                    ? "border-[#B91C1C] bg-[#FAF8F4] dark:bg-[#0D1014]"
+                    : "border-[#D6CEBE] dark:border-[#2C333F] bg-[#FAF8F4]/60 dark:bg-[#0D1014]/60"
                 }`}
               >
                 <input
@@ -1583,7 +1822,8 @@ export const CmsSettingsModule: React.FC = () => {
 
                   <div className="flex-1 space-y-1.5">
                     <p className="text-[11px] text-[#57534E] dark:text-[#9CA3AF]">
-                      Glissez-déposez un logo (PNG, JPG, WebP, GIF, AVIF — max 10 Mo) ou importez un fichier.
+                      Glissez-déposez un logo (PNG, JPG, WebP, GIF, AVIF — max
+                      10 Mo) ou importez un fichier.
                     </p>
                     <div className="flex flex-wrap items-center gap-2">
                       <button
@@ -1593,12 +1833,18 @@ export const CmsSettingsModule: React.FC = () => {
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#102A43] text-white font-semibold hover:bg-[#163A5F] disabled:opacity-60"
                       >
                         <Upload className="w-3.5 h-3.5" />
-                        <span>{uploadingLogo ? 'Téléversement...' : 'Importer un logo'}</span>
+                        <span>
+                          {uploadingLogo
+                            ? "Téléversement..."
+                            : "Importer un logo"}
+                        </span>
                       </button>
                       {form.logoUrl && (
                         <button
                           type="button"
-                          onClick={() => setForm((prev) => ({ ...prev, logoUrl: '' }))}
+                          onClick={() =>
+                            setForm((prev) => ({ ...prev, logoUrl: "" }))
+                          }
                           className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-[#D6CEBE] dark:border-[#2C333F] text-[#B91C1C] font-semibold"
                         >
                           <X className="w-3.5 h-3.5" />
@@ -1630,8 +1876,14 @@ export const CmsSettingsModule: React.FC = () => {
                       }}
                       className="border border-[#D6CEBE] hover:border-[#102A43] p-1 text-left"
                     >
-                      <img src={img.url} alt={img.title} className="w-full h-12 object-cover" />
-                      <span className="block truncate text-[10px] mt-0.5">{img.title}</span>
+                      <img
+                        src={img.url}
+                        alt={img.title}
+                        className="w-full h-12 object-cover"
+                      />
+                      <span className="block truncate text-[10px] mt-0.5">
+                        {img.title}
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -1647,21 +1899,26 @@ export const CmsSettingsModule: React.FC = () => {
                   <input
                     type="text"
                     value={form.faviconUrl}
-                    onChange={(e) => setForm({ ...form, faviconUrl: e.target.value })}
+                    onChange={(e) =>
+                      setForm({ ...form, faviconUrl: e.target.value })
+                    }
                     placeholder="https://... ou /media/..."
                     className="flex-1 p-2.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent text-sm"
                   />
-                  {form.faviconUrl && /^(https?:\/\/|\/)/i.test(form.faviconUrl) && (
-                    <img
-                      src={form.faviconUrl}
-                      alt="Aperçu favicon"
-                      className="h-10 w-10 object-contain border border-[#D6CEBE] dark:border-[#2C333F] p-1 bg-white dark:bg-[#151921]"
-                    />
-                  )}
+                  {form.faviconUrl &&
+                    /^(https?:\/\/|\/)/i.test(form.faviconUrl) && (
+                      <img
+                        src={form.faviconUrl}
+                        alt="Aperçu favicon"
+                        className="h-10 w-10 object-contain border border-[#D6CEBE] dark:border-[#2C333F] p-1 bg-white dark:bg-[#151921]"
+                      />
+                    )}
                 </div>
               </label>
               <p className="text-[11px] text-[#57534E] dark:text-[#9CA3AF]">
-                Le logo importé s’affiche automatiquement dans l’onglet du navigateur ; ce champ ou l’icône par défaut sert de repli si aucun logo n’est défini.
+                Le logo importé s’affiche automatiquement dans l’onglet du
+                navigateur ; ce champ ou l’icône par défaut sert de repli si
+                aucun logo n’est défini.
               </p>
             </div>
           </div>
@@ -1674,14 +1931,22 @@ export const CmsSettingsModule: React.FC = () => {
               <div className="flex items-center gap-2">
                 <input
                   type="color"
-                  value={/^#[0-9a-fA-F]{6}$/.test(form.primaryColor) ? form.primaryColor : '#102A43'}
-                  onChange={(e) => setForm({ ...form, primaryColor: e.target.value })}
+                  value={
+                    /^#[0-9a-fA-F]{6}$/.test(form.primaryColor)
+                      ? form.primaryColor
+                      : "#102A43"
+                  }
+                  onChange={(e) =>
+                    setForm({ ...form, primaryColor: e.target.value })
+                  }
                   className="h-10 w-12 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent cursor-pointer"
                 />
                 <input
                   type="text"
                   value={form.primaryColor}
-                  onChange={(e) => setForm({ ...form, primaryColor: e.target.value })}
+                  onChange={(e) =>
+                    setForm({ ...form, primaryColor: e.target.value })
+                  }
                   className="flex-1 p-2.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent font-mono"
                 />
               </div>
@@ -1693,14 +1958,22 @@ export const CmsSettingsModule: React.FC = () => {
               <div className="flex items-center gap-2">
                 <input
                   type="color"
-                  value={/^#[0-9a-fA-F]{6}$/.test(form.accentColor) ? form.accentColor : '#B91C1C'}
-                  onChange={(e) => setForm({ ...form, accentColor: e.target.value })}
+                  value={
+                    /^#[0-9a-fA-F]{6}$/.test(form.accentColor)
+                      ? form.accentColor
+                      : "#B91C1C"
+                  }
+                  onChange={(e) =>
+                    setForm({ ...form, accentColor: e.target.value })
+                  }
                   className="h-10 w-12 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent cursor-pointer"
                 />
                 <input
                   type="text"
                   value={form.accentColor}
-                  onChange={(e) => setForm({ ...form, accentColor: e.target.value })}
+                  onChange={(e) =>
+                    setForm({ ...form, accentColor: e.target.value })
+                  }
                   className="flex-1 p-2.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent font-mono"
                 />
               </div>
@@ -1711,9 +1984,13 @@ export const CmsSettingsModule: React.FC = () => {
         {/* 2. Langues & Bandeau supérieur */}
         <section className="p-6 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-4">
           <div className="pb-2 border-b border-[#E2DDD3] dark:border-[#262C36]">
-            <h2 className="font-editorial text-xl font-bold">2. Langues &amp; Bandeau supérieur</h2>
+            <h2 className="font-editorial text-xl font-bold">
+              2. Langues &amp; Bandeau supérieur
+            </h2>
             <p className="text-[#57534E] dark:text-[#9CA3AF]">
-              Contrôlez les langues proposées aux lecteurs et décidez si le bandeau d’informations pratiques (météo / indicateurs) doit apparaître en haut du site.
+              Contrôlez les langues proposées aux lecteurs et décidez si le
+              bandeau d’informations pratiques (météo / indicateurs) doit
+              apparaître en haut du site.
             </p>
           </div>
 
@@ -1729,7 +2006,9 @@ export const CmsSettingsModule: React.FC = () => {
                   setForm((prev) => ({
                     ...prev,
                     defaultLanguage: nextLang,
-                    supportedLanguages: prev.supportedLanguages.includes(nextLang)
+                    supportedLanguages: prev.supportedLanguages.includes(
+                      nextLang,
+                    )
                       ? prev.supportedLanguages
                       : [...prev.supportedLanguages, nextLang],
                   }));
@@ -1756,8 +2035,8 @@ export const CmsSettingsModule: React.FC = () => {
                       key={opt.code}
                       className={`inline-flex items-center gap-2 px-3 py-2 border cursor-pointer ${
                         active
-                          ? 'border-[#102A43] bg-[#EFECE5] dark:bg-[#1B2028]'
-                          : 'border-[#D6CEBE] dark:border-[#2C333F]'
+                          ? "border-[#102A43] bg-[#EFECE5] dark:bg-[#1B2028]"
+                          : "border-[#D6CEBE] dark:border-[#2C333F]"
                       }`}
                     >
                       <input
@@ -1777,11 +2056,17 @@ export const CmsSettingsModule: React.FC = () => {
             <input
               type="checkbox"
               checked={form.showUtilityTicker}
-              onChange={(e) => setForm({ ...form, showUtilityTicker: e.target.checked })}
+              onChange={(e) =>
+                setForm({ ...form, showUtilityTicker: e.target.checked })
+              }
               className="mt-0.5"
             />
             <span>
-              <strong>Afficher le bandeau météo / indicateurs en haut du site</strong> (désactivé par défaut afin que la plateforme reste neutre vis-à-vis de tout pays).
+              <strong>
+                Afficher le bandeau météo / indicateurs en haut du site
+              </strong>{" "}
+              (désactivé par défaut afin que la plateforme reste neutre
+              vis-à-vis de tout pays).
             </span>
           </label>
 
@@ -1793,7 +2078,9 @@ export const CmsSettingsModule: React.FC = () => {
               <input
                 type="text"
                 value={form.weatherDisplay}
-                onChange={(e) => setForm({ ...form, weatherDisplay: e.target.value })}
+                onChange={(e) =>
+                  setForm({ ...form, weatherDisplay: e.target.value })
+                }
                 placeholder="Ex. 22 °C · Dakar / Montréal / Bruxelles"
                 className="w-full p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
               />
@@ -1805,7 +2092,9 @@ export const CmsSettingsModule: React.FC = () => {
               <input
                 type="text"
                 value={form.exchangeDisplay}
-                onChange={(e) => setForm({ ...form, exchangeDisplay: e.target.value })}
+                onChange={(e) =>
+                  setForm({ ...form, exchangeDisplay: e.target.value })
+                }
                 placeholder="Ex. EUR/USD 1,09 · BRVM +0,5 %"
                 className="w-full p-2 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent"
               />
@@ -1816,7 +2105,9 @@ export const CmsSettingsModule: React.FC = () => {
         {/* 3. Contact & Mentions légales */}
         <section className="p-6 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-4">
           <div className="pb-2 border-b border-[#E2DDD3] dark:border-[#262C36]">
-            <h2 className="font-editorial text-xl font-bold">3. Contact &amp; Mentions légales</h2>
+            <h2 className="font-editorial text-xl font-bold">
+              3. Contact &amp; Mentions légales
+            </h2>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <label className="block">
@@ -1826,7 +2117,9 @@ export const CmsSettingsModule: React.FC = () => {
               <input
                 type="email"
                 value={form.contactEmail}
-                onChange={(e) => setForm({ ...form, contactEmail: e.target.value })}
+                onChange={(e) =>
+                  setForm({ ...form, contactEmail: e.target.value })
+                }
                 placeholder="redaction@exemple.org"
                 className="w-full p-2.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent text-sm"
               />
@@ -1838,7 +2131,9 @@ export const CmsSettingsModule: React.FC = () => {
               <input
                 type="text"
                 value={form.legalPublisher}
-                onChange={(e) => setForm({ ...form, legalPublisher: e.target.value })}
+                onChange={(e) =>
+                  setForm({ ...form, legalPublisher: e.target.value })
+                }
                 className="w-full p-2.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent text-sm"
               />
             </label>
@@ -1850,7 +2145,9 @@ export const CmsSettingsModule: React.FC = () => {
             <input
               type="text"
               value={form.legalAddress}
-              onChange={(e) => setForm({ ...form, legalAddress: e.target.value })}
+              onChange={(e) =>
+                setForm({ ...form, legalAddress: e.target.value })
+              }
               className="w-full p-2.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent text-sm"
             />
           </label>
@@ -1861,7 +2158,9 @@ export const CmsSettingsModule: React.FC = () => {
             <input
               type="text"
               value={form.demoDisclaimer}
-              onChange={(e) => setForm({ ...form, demoDisclaimer: e.target.value })}
+              onChange={(e) =>
+                setForm({ ...form, demoDisclaimer: e.target.value })
+              }
               className="w-full p-2.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent text-sm"
             />
           </label>
@@ -1870,7 +2169,9 @@ export const CmsSettingsModule: React.FC = () => {
         {/* 4. SEO, Cookies & Réseaux sociaux */}
         <section className="p-6 bg-white dark:bg-[#151921] border border-[#E2DDD3] dark:border-[#262C36] space-y-4">
           <div className="pb-2 border-b border-[#E2DDD3] dark:border-[#262C36]">
-            <h2 className="font-editorial text-xl font-bold">4. SEO, Cookies &amp; Réseaux sociaux</h2>
+            <h2 className="font-editorial text-xl font-bold">
+              4. SEO, Cookies &amp; Réseaux sociaux
+            </h2>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -1881,7 +2182,9 @@ export const CmsSettingsModule: React.FC = () => {
               <input
                 type="text"
                 value={form.seoGlobalTitle}
-                onChange={(e) => setForm({ ...form, seoGlobalTitle: e.target.value })}
+                onChange={(e) =>
+                  setForm({ ...form, seoGlobalTitle: e.target.value })
+                }
                 className="w-full p-2.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent text-sm"
               />
             </label>
@@ -1892,7 +2195,9 @@ export const CmsSettingsModule: React.FC = () => {
               <input
                 type="text"
                 value={form.cookiesPolicyVersion}
-                onChange={(e) => setForm({ ...form, cookiesPolicyVersion: e.target.value })}
+                onChange={(e) =>
+                  setForm({ ...form, cookiesPolicyVersion: e.target.value })
+                }
                 className="w-full p-2.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent text-sm"
               />
             </label>
@@ -1905,24 +2210,31 @@ export const CmsSettingsModule: React.FC = () => {
             <textarea
               rows={2}
               value={form.seoGlobalDescription}
-              onChange={(e) => setForm({ ...form, seoGlobalDescription: e.target.value })}
+              onChange={(e) =>
+                setForm({ ...form, seoGlobalDescription: e.target.value })
+              }
               className="w-full p-2.5 border border-[#D6CEBE] dark:border-[#2C333F] bg-transparent text-sm"
             />
           </label>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {(['x', 'facebook', 'linkedin', 'instagram', 'youtube'] as const).map((net) => (
+            {(
+              ["x", "facebook", "linkedin", "instagram", "youtube"] as const
+            ).map((net) => (
               <label key={net} className="block">
                 <span className="text-[#57534E] dark:text-[#9CA3AF] block mb-1 uppercase font-semibold">
                   {net}
                 </span>
                 <input
                   type="url"
-                  value={form.socialLinks[net] || ''}
+                  value={form.socialLinks[net] || ""}
                   onChange={(e) =>
                     setForm({
                       ...form,
-                      socialLinks: { ...form.socialLinks, [net]: e.target.value },
+                      socialLinks: {
+                        ...form.socialLinks,
+                        [net]: e.target.value,
+                      },
                     })
                   }
                   placeholder={`https://${net}.com/...`}
@@ -1939,7 +2251,7 @@ export const CmsSettingsModule: React.FC = () => {
             disabled={saving}
             className="px-6 py-3 bg-[#102A43] text-white font-semibold hover:bg-[#163A5F] disabled:opacity-60"
           >
-            {saving ? 'Enregistrement...' : 'Enregistrer la configuration'}
+            {saving ? "Enregistrement..." : "Enregistrer la configuration"}
           </button>
         </div>
       </form>
