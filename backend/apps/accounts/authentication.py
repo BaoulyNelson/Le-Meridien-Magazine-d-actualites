@@ -36,3 +36,74 @@ class CookieJWTAuthentication(JWTAuthentication):
         if not user.is_active:
             raise exceptions.AuthenticationFailed("Ce compte est désactivé.")
         return user, validated_token
+
+
+def resolve_superuser_from_jwt_cookies(request):
+    """Résout un superutilisateur actif à partir des cookies JWT httpOnly (accès ou refresh)."""
+    from rest_framework_simplejwt.exceptions import TokenError
+    from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
+
+    from .models import User
+
+    user_id = None
+    raw_access = request.COOKIES.get(settings.JWT_ACCESS_COOKIE_NAME)
+    if raw_access:
+        try:
+            token = AccessToken(raw_access)
+            user_id = token.get("user_id")
+        except TokenError:
+            user_id = None
+
+    if user_id is None:
+        raw_refresh = request.COOKIES.get(settings.JWT_REFRESH_COOKIE_NAME)
+        if raw_refresh:
+            try:
+                refresh = RefreshToken(raw_refresh)
+                user_id = refresh.get("user_id")
+            except TokenError:
+                user_id = None
+
+    if not user_id:
+        return None
+
+    return (
+        User.objects.filter(
+            pk=user_id,
+            is_active=True,
+            is_staff=True,
+            is_superuser=True,
+        )
+        .first()
+    )
+
+
+class AdminSessionBridgeMiddleware:
+    """Établit automatiquement la session Django sur /admin/ pour un superuser déjà connecté via JWT."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        if (
+            request.method in ("GET", "HEAD")
+            and request.path.startswith("/admin")
+            and request.path.rstrip("/") not in ("/admin/login", "/admin/logout")
+        ):
+            jwt_superuser = resolve_superuser_from_jwt_cookies(request)
+            if jwt_superuser is not None:
+                current_user = getattr(request, "user", None)
+                if not (
+                    current_user
+                    and current_user.is_authenticated
+                    and current_user.pk == jwt_superuser.pk
+                ):
+                    from django.contrib.auth import login as django_login
+
+                    django_login(
+                        request,
+                        jwt_superuser,
+                        backend="django.contrib.auth.backends.ModelBackend",
+                    )
+
+        return self.get_response(request)
+

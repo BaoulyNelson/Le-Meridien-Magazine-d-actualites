@@ -10,7 +10,11 @@ if not SECRET_KEY:  # noqa: F405
 
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "0.0.0.0", "backend"]
 
-LOCAL_FRONTEND_ORIGINS = ["http://localhost:3001", "http://127.0.0.1:3001"]
+LOCAL_FRONTEND_ORIGINS = [
+    "http://127.0.0.1:3000",
+    "http://localhost:3001",
+    "http://127.0.0.1:3001",
+]
 CORS_ALLOWED_ORIGINS = list(dict.fromkeys([*CORS_ALLOWED_ORIGINS, *LOCAL_FRONTEND_ORIGINS]))  # noqa: F405
 CSRF_TRUSTED_ORIGINS = list(dict.fromkeys([*CSRF_TRUSTED_ORIGINS, *LOCAL_FRONTEND_ORIGINS]))  # noqa: F405
 
@@ -33,3 +37,4 @@ if os.environ.get("USE_SQLITE_DEV", "False").lower() == "true":
 
 JWT_COOKIE_SECURE = os.environ.get("JWT_COOKIE_SECURE", "False").lower() == "true"
 CSRF_COOKIE_SECURE = JWT_COOKIE_SECURE
+SESSION_COOKIE_SECURE = JWT_COOKIE_SECURE

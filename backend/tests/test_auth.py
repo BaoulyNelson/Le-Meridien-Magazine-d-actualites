@@ -326,3 +326,52 @@ def test_me_exposes_read_only_is_superuser_flag(login_as, user_factory):
     assert super_me.status_code == 200
     assert super_me.data["is_superuser"] is True
 
+
+def test_superuser_already_logged_in_accesses_django_admin_without_reauth(
+    csrf_client, user_factory, strong_password
+):
+    from django.conf import settings as dj_settings
+    from rest_framework_simplejwt.tokens import RefreshToken
+
+    # 1. Un administrateur non-superuser reste redirigé vers /admin/login/
+    reg_admin = user_factory(
+        "admin.nostaff@lemeridien.demo",
+        UserRole.ADMINISTRATEUR,
+        "Admin Sans Superuser",
+        is_superuser=False,
+    )
+    reg_refresh = RefreshToken.for_user(reg_admin)
+    csrf_client.cookies[dj_settings.JWT_ACCESS_COOKIE_NAME] = str(reg_refresh.access_token)
+    csrf_client.cookies[dj_settings.JWT_REFRESH_COOKIE_NAME] = str(reg_refresh)
+    denied_admin = csrf_client.get("/admin/")
+    assert denied_admin.status_code == 302
+    assert "/admin/login/" in denied_admin["Location"]
+
+    # 2. Un superuser muni uniquement de ses cookies JWT accède directement à /admin/ sans nouvelle connexion
+    superuser = user_factory(
+        "super.sso@lemeridien.demo",
+        UserRole.ADMINISTRATEUR,
+        "Superuser SSO",
+        is_superuser=True,
+        is_staff=True,
+    )
+    super_refresh = RefreshToken.for_user(superuser)
+    csrf_client.cookies[dj_settings.JWT_ACCESS_COOKIE_NAME] = str(super_refresh.access_token)
+    csrf_client.cookies[dj_settings.JWT_REFRESH_COOKIE_NAME] = str(super_refresh)
+    allowed_admin = csrf_client.get("/admin/")
+    assert allowed_admin.status_code == 200
+
+    # 3. Après déconnexion SPA, la session Django Admin est également fermée
+    csrf_client.get("/api/v1/auth/csrf/")
+    logout_res = csrf_client.post(
+        "/api/v1/auth/logout/",
+        {},
+        format="json",
+        HTTP_X_CSRFTOKEN=csrf_client.cookies["csrftoken"].value,
+    )
+    assert logout_res.status_code == 200
+    after_logout = csrf_client.get("/admin/")
+    assert after_logout.status_code == 302
+    assert "/admin/login/" in after_logout["Location"]
+
+

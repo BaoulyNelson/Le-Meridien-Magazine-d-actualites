@@ -4,7 +4,7 @@ import logging
 import secrets
 
 from django.conf import settings
-from django.contrib.auth import authenticate
+from django.contrib.auth import authenticate, login as django_login, logout as django_logout
 from django.db import IntegrityError, transaction
 from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404
@@ -171,6 +171,8 @@ def _issue_google_authenticated_response(
     user.mark_reauthenticated(save=True)
     refresh = RefreshToken.for_user(user)
     log_activity(user, action_label, user.email, request=request)
+    if user.is_active and user.is_staff and user.is_superuser:
+        django_login(request, user, backend="django.contrib.auth.backends.ModelBackend")
     response = Response(
         {
             "status": "authenticated",
@@ -259,6 +261,9 @@ class LoginView(APIView):
         refresh = RefreshToken.for_user(user)
         log_activity(user, "Connexion réussie", user.email, request=request)
 
+        if user.is_active and user.is_staff and user.is_superuser:
+            django_login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+
         response = Response({"user": UserPublicSerializer(user).data})
         set_auth_cookies(response, refresh)
         get_token(request)
@@ -310,6 +315,7 @@ class LogoutView(APIView):
                 pass
         if request.user and request.user.is_authenticated:
             log_activity(request.user, "Déconnexion", request.user.email, request=request)
+        django_logout(request)
         response = Response({"message": "Déconnexion effectuée."})
         clear_auth_cookies(response)
         return response
