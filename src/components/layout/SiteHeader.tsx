@@ -537,13 +537,35 @@ export const SiteHeader: React.FC<{
               <Link to="/newsletter" onClick={() => setMobileMenuOpen(false)} className="block py-1">
                 {texts.utility.newsletter}
               </Link>
-              <Link to="/compte" onClick={() => setMobileMenuOpen(false)} className="block py-1">
-                {texts.utility.myAccount}
-              </Link>
-              {reader.isLoggedIn && permissions.canAccessCms && (
-                <Link to="/redaction" onClick={() => setMobileMenuOpen(false)} className="block py-1 text-[#102A43] dark:text-sky-300">
-                  {texts.utility.newsroom}
+              {reader.isLoggedIn ? (
+                <Link to="/compte" onClick={() => setMobileMenuOpen(false)} className="block py-1">
+                  {texts.utility.myAccount}
                 </Link>
+              ) : (
+                <div className="pt-2">
+                  <Link
+                    to="/compte"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold bg-[#102A43] text-white hover:bg-[#163A5F] dark:bg-sky-500 dark:text-white dark:hover:bg-sky-400 transition-colors"
+                  >
+                    <User className="w-4 h-4 shrink-0" />
+                    <span>
+                      {texts.utility.myAccount} · {texts.utility.login}
+                    </span>
+                  </Link>
+                </div>
+              )}
+              {reader.isLoggedIn && permissions.canAccessCms && (
+                <div className="pt-2">
+                  <Link
+                    to="/redaction"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold bg-[#102A43] text-white hover:bg-[#163A5F] dark:bg-sky-500 dark:text-white dark:hover:bg-sky-400 transition-colors"
+                  >
+                    <PenSquare className="w-4 h-4 shrink-0" />
+                    <span>{texts.utility.newsroom}</span>
+                  </Link>
+                </div>
               )}
             </div>
 
