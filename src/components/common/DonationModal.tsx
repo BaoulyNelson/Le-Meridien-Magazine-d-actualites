@@ -2,17 +2,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
-  Building2,
   Check,
   CheckCircle2,
   Copy,
   Download,
   HeartHandshake,
   Loader2,
-  Send,
-  Smartphone,
   X,
 } from 'lucide-react';
+import { jsPDF } from 'jspdf';
 import { useEditorial } from '../../context/EditorialContext';
 import { SupportedLanguage } from '../../types/editorial';
 import { formatFrenchDate, formatNumberFr } from '../../utils/formatters';
@@ -36,10 +34,141 @@ interface DonationMethodConfig {
   currency: CurrencyCode;
   kind: ChannelKind;
   institution: string;
+  accountHolder: string;
+  address?: string;
+  phone?: string;
   accountDisplay: string;
-  routingOrCode: string;
+  routingOrCode?: string;
   channelTag: Record<SupportedLanguage, string>;
 }
+
+const PaymentMethodLogo: React.FC<{ id: DonationMethodId; className?: string }> = ({
+  id,
+  className = 'w-9 h-9',
+}) => {
+  switch (id) {
+    case 'moncash':
+      return (
+        <svg
+          viewBox="0 0 40 40"
+          aria-hidden="true"
+          className={`${className} shrink-0`}
+        >
+          <rect width="40" height="40" rx="6" fill="#E11926" />
+          <path
+            d="M8 25c4-7 10-10 17-9 3.5.5 6 2 7.5 4"
+            fill="none"
+            stroke="#FBBF24"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+          />
+          <text
+            x="20"
+            y="24"
+            textAnchor="middle"
+            fill="#FFFFFF"
+            fontSize="12"
+            fontWeight="800"
+            fontFamily="system-ui, -apple-system, sans-serif"
+            letterSpacing="-0.5"
+          >
+            MC
+          </text>
+        </svg>
+      );
+    case 'natcash':
+      return (
+        <svg
+          viewBox="0 0 40 40"
+          aria-hidden="true"
+          className={`${className} shrink-0`}
+        >
+          <rect width="40" height="40" rx="6" fill="#005BAC" />
+          <path
+            d="M11 13c5-3 13-3 18 0"
+            fill="none"
+            stroke="#38BDF8"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+          />
+          <text
+            x="20"
+            y="25"
+            textAnchor="middle"
+            fill="#FFFFFF"
+            fontSize="12"
+            fontWeight="800"
+            fontFamily="system-ui, -apple-system, sans-serif"
+            letterSpacing="-0.5"
+          >
+            NC
+          </text>
+          <rect x="11" y="29" width="18" height="2.2" rx="1.1" fill="#F97316" />
+        </svg>
+      );
+    case 'sogebank_gds':
+    case 'sogebank_us':
+      return (
+        <svg
+          viewBox="0 0 40 40"
+          aria-hidden="true"
+          className={`${className} shrink-0`}
+        >
+          <rect width="40" height="40" rx="6" fill="#003366" />
+          <rect x="6" y="30" width="28" height="3" rx="1.5" fill="#D4AF37" />
+          <circle cx="20" cy="17.5" r="9.5" fill="none" stroke="#D4AF37" strokeWidth="2" />
+          <text
+            x="20"
+            y="21.5"
+            textAnchor="middle"
+            fill="#FFFFFF"
+            fontSize="12"
+            fontWeight="800"
+            fontFamily="Georgia, serif"
+          >
+            S
+          </text>
+        </svg>
+      );
+    case 'unibank_us':
+    case 'unibank_gds':
+      return (
+        <svg
+          viewBox="0 0 40 40"
+          aria-hidden="true"
+          className={`${className} shrink-0`}
+        >
+          <rect width="40" height="40" rx="6" fill="#006B3F" />
+          <path
+            d="M12.5 11v10.5c0 4.4 3.2 7.5 7.5 7.5s7.5-3.1 7.5-7.5V11"
+            fill="none"
+            stroke="#FFFFFF"
+            strokeWidth="3.6"
+            strokeLinecap="round"
+          />
+          <rect x="9" y="32" width="22" height="2.5" rx="1.2" fill="#DC2626" />
+        </svg>
+      );
+    case 'zelle_usd':
+      return (
+        <svg
+          viewBox="0 0 40 40"
+          aria-hidden="true"
+          className={`${className} shrink-0`}
+        >
+          <rect width="40" height="40" rx="6" fill="#6D1ED4" />
+          <path
+            d="M20 7.5v3.5M20 29v3.5M13.5 13h13L13.5 27h13"
+            fill="none"
+            stroke="#FFFFFF"
+            strokeWidth="3"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
+  }
+};
 
 const DONATION_METHODS: DonationMethodConfig[] = [
   {
@@ -48,7 +177,10 @@ const DONATION_METHODS: DonationMethodConfig[] = [
     currency: 'GDS',
     kind: 'mobile',
     institution: 'Digicel MonCash Haïti',
-    accountDisplay: '+509 3700-0000',
+    accountHolder: 'Remy Jean-Baptiste',
+    address: 'Jacmel',
+    phone: '50937436326',
+    accountDisplay: '+509 3743-6326',
     routingOrCode: 'MARCHAND-MC-01',
     channelTag: {
       fr: 'Portefeuille mobile · GDS',
@@ -63,6 +195,8 @@ const DONATION_METHODS: DonationMethodConfig[] = [
     currency: 'GDS',
     kind: 'mobile',
     institution: 'Natcom NatCash Haïti',
+    accountHolder: 'Remy Jean-Baptiste',
+    address: 'Jacmel',
     accountDisplay: '+509 4200-0000',
     routingOrCode: 'MARCHAND-NC-02',
     channelTag: {
@@ -77,14 +211,16 @@ const DONATION_METHODS: DonationMethodConfig[] = [
     label: 'Sogebank GDS',
     currency: 'GDS',
     kind: 'bank',
-    institution: 'Sogebank — Compte Gourdes',
-    accountDisplay: '1306-0000-8421-01 (HTG)',
-    routingOrCode: 'SOGEHTPP',
+    institution: 'Sogebank (HTG)',
+    accountHolder: 'Remy Jean-Baptiste',
+    address: 'Jacmel',
+    phone: '50937436326',
+    accountDisplay: '210-129-05-97',
     channelTag: {
-      fr: 'Virement / Dépôt · GDS',
-      en: 'Bank Transfer · GDS',
-      es: 'Transferencia bancaria · GDS',
-      ht: 'Transfè labank · GDS',
+      fr: 'Virement / Dépôt · HTG',
+      en: 'Bank Transfer · HTG',
+      es: 'Transferencia bancaria · HTG',
+      ht: 'Transfè labank · HTG',
     },
   },
   {
@@ -92,9 +228,11 @@ const DONATION_METHODS: DonationMethodConfig[] = [
     label: 'Sogebank US',
     currency: 'USD',
     kind: 'bank',
-    institution: 'Sogebank — Compte Dollars US',
-    accountDisplay: '1306-0000-9154-02 (USD)',
-    routingOrCode: 'SOGEHTPP-USD',
+    institution: 'Sogebank (USD)',
+    accountHolder: 'Remy Jean-Baptiste',
+    address: 'Jacmel',
+    phone: '50937436326',
+    accountDisplay: '211-1151-565',
     channelTag: {
       fr: 'Virement / Dépôt · USD',
       en: 'Bank Transfer · USD',
@@ -104,12 +242,14 @@ const DONATION_METHODS: DonationMethodConfig[] = [
   },
   {
     id: 'unibank_us',
-    label: 'Unibank US',
+    label: 'Unibank USD',
     currency: 'USD',
     kind: 'bank',
-    institution: 'Unibank — Compte Dollars US',
-    accountDisplay: '210-1002-774810 (USD)',
-    routingOrCode: 'UBNKHTPP-USD',
+    institution: 'Unibank USD',
+    accountHolder: 'Remy Jean-Baptiste',
+    address: 'Jacmel',
+    phone: '50937436326',
+    accountDisplay: '000-2316-2648-5345',
     channelTag: {
       fr: 'Virement / Dépôt · USD',
       en: 'Bank Transfer · USD',
@@ -122,9 +262,11 @@ const DONATION_METHODS: DonationMethodConfig[] = [
     label: 'Unibank GDS',
     currency: 'GDS',
     kind: 'bank',
-    institution: 'Unibank — Compte Gourdes',
+    institution: 'Unibank (HTG)',
+    accountHolder: 'Remy Jean-Baptiste',
+    address: 'Jacmel',
+    phone: '50937436326',
     accountDisplay: '210-1002-339104 (HTG)',
-    routingOrCode: 'UBNKHTPP',
     channelTag: {
       fr: 'Virement / Dépôt · GDS',
       en: 'Bank Transfer · GDS',
@@ -137,9 +279,10 @@ const DONATION_METHODS: DonationMethodConfig[] = [
     label: 'ZELLE USD',
     currency: 'USD',
     kind: 'zelle',
-    institution: 'Zelle US Instant Transfer',
-    accountDisplay: 'dons-demo@exemple.org',
-    routingOrCode: '+1 (305) 555-0194',
+    institution: 'ZELLE',
+    accountHolder: 'Le méridien',
+    address: 'Marbial',
+    accountDisplay: 'meridien@gmail.com',
     channelTag: {
       fr: 'Transfert instantané · USD',
       en: 'Instant Transfer · USD',
@@ -181,6 +324,8 @@ interface DonationCopy {
   otpGeneratedPrefix: string;
   bankNameLabel: string;
   beneficiaryLabel: string;
+  addressLabel: string;
+  phoneLabel: string;
   accountNumberLabel: string;
   swiftOrMemoLabel: string;
   referenceLabel: string;
@@ -242,15 +387,17 @@ const COPY: Record<SupportedLanguage, DonationCopy> = {
     pinLabel: 'Code PIN ou code SMS de confirmation (simulation)',
     sendOtpBtn: 'Simuler l’envoi du code SMS',
     otpGeneratedPrefix: 'Code SMS simulé :',
-    bankNameLabel: 'Établissement',
-    beneficiaryLabel: 'Bénéficiaire',
-    accountNumberLabel: 'Numéro de compte (démonstration)',
+    bankNameLabel: 'Nom de la banque',
+    beneficiaryLabel: 'Titulaire du compte',
+    addressLabel: 'Adresse',
+    phoneLabel: 'Téléphone',
+    accountNumberLabel: 'Numéro de compte',
     swiftOrMemoLabel: 'Code SWIFT / Référence',
     referenceLabel: 'Référence à indiquer',
     senderAccountName: 'Titulaire du compte émetteur',
     slipNumber: 'Numéro de bordereau ou référence de virement',
     generateSlipBtn: 'Générer une référence test',
-    zelleTargetLabel: 'Identifiant Zelle du journal (démonstration)',
+    zelleTargetLabel: 'Compte ZELLE',
     zelleSenderLabel: 'Votre email ou téléphone Zelle',
     zelleCodeLabel: 'Code de confirmation Zelle (simulation)',
     confirmSimBtn: 'Confirmer le don simulé',
@@ -266,7 +413,7 @@ const COPY: Record<SupportedLanguage, DonationCopy> = {
     receiptDonor: 'Donateur',
     receiptStatus: 'Statut',
     receiptStatusVal: 'Confirmé (simulation)',
-    downloadReceipt: 'Télécharger le reçu (.txt)',
+    downloadReceipt: 'Télécharger le reçu (PDF)',
     newDonation: 'Simuler un autre don',
     closeBtn: 'Fermer',
     invalidAmount: 'Veuillez saisir un montant valide.',
@@ -303,15 +450,17 @@ const COPY: Record<SupportedLanguage, DonationCopy> = {
     pinLabel: 'Confirmation PIN or SMS code (simulation)',
     sendOtpBtn: 'Simulate SMS code',
     otpGeneratedPrefix: 'Simulated SMS code:',
-    bankNameLabel: 'Bank',
-    beneficiaryLabel: 'Beneficiary',
-    accountNumberLabel: 'Account number (demo)',
+    bankNameLabel: 'Bank name',
+    beneficiaryLabel: 'Account holder',
+    addressLabel: 'Address',
+    phoneLabel: 'Phone',
+    accountNumberLabel: 'Account number',
     swiftOrMemoLabel: 'SWIFT / Routing',
     referenceLabel: 'Transfer reference',
     senderAccountName: 'Sender account holder name',
     slipNumber: 'Deposit slip or transfer reference',
     generateSlipBtn: 'Generate test reference',
-    zelleTargetLabel: 'Newsroom Zelle ID (demo)',
+    zelleTargetLabel: 'ZELLE Account',
     zelleSenderLabel: 'Your Zelle email or phone',
     zelleCodeLabel: 'Zelle confirmation code (simulation)',
     confirmSimBtn: 'Confirm simulated donation',
@@ -327,7 +476,7 @@ const COPY: Record<SupportedLanguage, DonationCopy> = {
     receiptDonor: 'Donor',
     receiptStatus: 'Status',
     receiptStatusVal: 'Confirmed (simulation)',
-    downloadReceipt: 'Download receipt (.txt)',
+    downloadReceipt: 'Download receipt (PDF)',
     newDonation: 'Simulate another donation',
     closeBtn: 'Close',
     invalidAmount: 'Please enter a valid donation amount.',
@@ -364,15 +513,17 @@ const COPY: Record<SupportedLanguage, DonationCopy> = {
     pinLabel: 'PIN o código SMS de confirmación (simulación)',
     sendOtpBtn: 'Simular envío de SMS',
     otpGeneratedPrefix: 'Código SMS simulado:',
-    bankNameLabel: 'Entidad bancaria',
-    beneficiaryLabel: 'Beneficiario',
-    accountNumberLabel: 'Número de cuenta (demo)',
+    bankNameLabel: 'Nombre del banco',
+    beneficiaryLabel: 'Titular de la cuenta',
+    addressLabel: 'Dirección',
+    phoneLabel: 'Teléfono',
+    accountNumberLabel: 'Número de cuenta',
     swiftOrMemoLabel: 'Código SWIFT / Referencia',
     referenceLabel: 'Referencia del depósito',
     senderAccountName: 'Titular de la cuenta emisora',
     slipNumber: 'Número de comprobante o referencia',
     generateSlipBtn: 'Generar referencia de prueba',
-    zelleTargetLabel: 'Identificador Zelle del medio (demo)',
+    zelleTargetLabel: 'Cuenta ZELLE',
     zelleSenderLabel: 'Su correo o teléfono Zelle',
     zelleCodeLabel: 'Código de confirmación Zelle (simulación)',
     confirmSimBtn: 'Confirmar donativo simulado',
@@ -388,7 +539,7 @@ const COPY: Record<SupportedLanguage, DonationCopy> = {
     receiptDonor: 'Donante',
     receiptStatus: 'Estado',
     receiptStatusVal: 'Confirmado (simulación)',
-    downloadReceipt: 'Descargar recibo (.txt)',
+    downloadReceipt: 'Descargar recibo (PDF)',
     newDonation: 'Simular otro donativo',
     closeBtn: 'Cerrar',
     invalidAmount: 'Introduzca un importe válido.',
@@ -425,15 +576,17 @@ const COPY: Record<SupportedLanguage, DonationCopy> = {
     pinLabel: 'Kòd PIN oswa kòd SMS konfimasyon (similasyon)',
     sendOtpBtn: 'Simile voye kòd SMS',
     otpGeneratedPrefix: 'Kòd SMS simile :',
-    bankNameLabel: 'Bank',
-    beneficiaryLabel: 'Benefisyè',
-    accountNumberLabel: 'Nimewo kont (demonstrasyon)',
+    bankNameLabel: 'Non bank lan',
+    beneficiaryLabel: 'Titilè kont lan',
+    addressLabel: 'Adrès',
+    phoneLabel: 'Telefòn',
+    accountNumberLabel: 'Nimewo kont',
     swiftOrMemoLabel: 'Kòd SWIFT / Referans',
     referenceLabel: 'Referans pou mete',
     senderAccountName: 'Non mèt kont k ap voye a',
     slipNumber: 'Nimewo fich depo oswa referans transfè',
     generateSlipBtn: 'Kreye yon referans tès',
-    zelleTargetLabel: 'Idantifyan Zelle jounal la (demonstrasyon)',
+    zelleTargetLabel: 'Kont ZELLE',
     zelleSenderLabel: 'Imèl oswa telefòn Zelle ou',
     zelleCodeLabel: 'Kòd konfimasyon Zelle (similasyon)',
     confirmSimBtn: 'Konfime don simile a',
@@ -449,7 +602,7 @@ const COPY: Record<SupportedLanguage, DonationCopy> = {
     receiptDonor: 'Donatè',
     receiptStatus: 'Estati',
     receiptStatusVal: 'Konfime (similasyon)',
-    downloadReceipt: 'Telechaje resi a (.txt)',
+    downloadReceipt: 'Telechaje resi a (PDF)',
     newDonation: 'Simile yon lòt don',
     closeBtn: 'Fèmen',
     invalidAmount: 'Tanpri mete yon montan ki kòrèk.',
@@ -638,33 +791,132 @@ export const DonationModal: React.FC = () => {
   };
 
   const handleDownloadReceipt = () => {
-    const resolvedDonor = donorName.trim() || 'Donateur anonyme';
-    const lines = [
-      `${settings.magazineName} — ${copy.receiptTitle}`,
-      '==================================================',
-      `${copy.receiptRef}: ${receiptRef || generatedChannelRef}`,
-      `${copy.receiptDate}: ${formatFrenchDate(receiptDate || new Date().toISOString(), true, language)}`,
-      `${copy.receiptMethod}: ${selectedMethod.label} (${selectedMethod.institution})`,
-      `${copy.receiptAmount}: ${formattedAmount}`,
-      `${copy.receiptFreq}: ${frequency === 'monthly' ? copy.monthly : copy.once}`,
-      `${copy.receiptDonor}: ${resolvedDonor}${donorEmail.trim() ? ` <${donorEmail.trim()}>` : ''}`,
-      `${copy.receiptStatus}: ${copy.receiptStatusVal}`,
-      donorNote.trim() ? `Message: ${donorNote.trim()}` : '',
-      '==================================================',
-      copy.simNotice,
-    ]
-      .filter(Boolean)
-      .join('\n');
+    const clean = (value: string) =>
+      value
+        .replace(/[\u202f\u00a0]/g, ' ')
+        .replace(/[\u2018\u2019]/g, "'")
+        .replace(/[\u201c\u201d]/g, '"')
+        .replace(/[\u2013\u2014]/g, '-')
+        .replace(/€/g, 'EUR');
 
-    const blob = new Blob([lines], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `recu-don-simule-${(receiptRef || 'don').toLowerCase()}.txt`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+    const resolvedDonor = donorName.trim() || 'Donateur anonyme';
+    const resolvedRef = receiptRef || generatedChannelRef;
+    const formattedDate = formatFrenchDate(
+      receiptDate || new Date().toISOString(),
+      true,
+      language
+    );
+
+    const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const margin = 18;
+    const contentWidth = pageWidth - margin * 2;
+
+    // Bandeau supérieur bleu nuit éditorial
+    doc.setFillColor(16, 42, 67);
+    doc.rect(0, 0, pageWidth, 38, 'F');
+
+    // Filet rouge éditorial
+    doc.setFillColor(185, 28, 28);
+    doc.rect(0, 38, pageWidth, 1.5, 'F');
+
+    doc.setTextColor(255, 255, 255);
+    doc.setFont('times', 'bold');
+    doc.setFontSize(22);
+    doc.text(clean(settings.magazineName || 'Le Méridien'), margin, 20);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
+    doc.text(clean(copy.receiptTitle).toUpperCase(), margin, 29);
+
+    // Encadré montant & statut
+    let y = 52;
+    doc.setFillColor(250, 248, 244);
+    doc.setDrawColor(214, 206, 190);
+    doc.rect(margin, y, contentWidth, 26, 'FD');
+
+    doc.setTextColor(87, 83, 78);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.text(clean(copy.receiptAmount).toUpperCase(), margin + 6, y + 8);
+
+    doc.setTextColor(16, 42, 67);
+    doc.setFont('times', 'bold');
+    doc.setFontSize(20);
+    doc.text(clean(formattedAmount), margin + 6, y + 19);
+
+    doc.setTextColor(20, 83, 45);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10);
+    doc.text(clean(copy.receiptStatusVal), pageWidth - margin - 6, y + 14, {
+      align: 'right',
+    });
+
+    // Tableau récapitulatif structuré
+    y += 36;
+    const rows: Array<[string, string]> = [
+      [copy.receiptRef, resolvedRef],
+      [copy.receiptDate, formattedDate],
+      [copy.receiptMethod, `${selectedMethod.label} (${selectedMethod.institution})`],
+      [
+        copy.beneficiaryLabel,
+        `${selectedMethod.accountHolder}${selectedMethod.address ? ` - ${selectedMethod.address}` : ''}`,
+      ],
+      [copy.accountNumberLabel, selectedMethod.accountDisplay],
+      ...(selectedMethod.phone ? [[copy.phoneLabel, selectedMethod.phone] as [string, string]] : []),
+      [copy.receiptFreq, frequency === 'monthly' ? copy.monthly : copy.once],
+      [
+        copy.receiptDonor,
+        `${resolvedDonor}${donorEmail.trim() ? ` <${donorEmail.trim()}>` : ''}`,
+      ],
+    ];
+
+    const labelColWidth = 54;
+    const valueColWidth = contentWidth - labelColWidth - 8;
+
+    doc.setDrawColor(226, 221, 211);
+    for (const [label, rawValue] of rows) {
+      const wrapped = doc.splitTextToSize(clean(rawValue), valueColWidth) as string[];
+      const rowHeight = Math.max(10, wrapped.length * 5.2 + 4.5);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9.5);
+      doc.setTextColor(87, 83, 78);
+      doc.text(clean(label), margin + 3, y + 6);
+
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(20, 20, 19);
+      doc.text(wrapped, margin + labelColWidth, y + 6);
+
+      y += rowHeight;
+      doc.line(margin, y, margin + contentWidth, y);
+    }
+
+    if (donorNote.trim()) {
+      y += 8;
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9.5);
+      doc.setTextColor(87, 83, 78);
+      doc.text(clean(copy.donorNote), margin + 3, y);
+      y += 5.5;
+      doc.setFont('helvetica', 'italic');
+      doc.setTextColor(20, 20, 19);
+      const noteLines = doc.splitTextToSize(clean(donorNote.trim()), contentWidth - 6) as string[];
+      doc.text(noteLines, margin + 3, y);
+      y += noteLines.length * 5.2;
+    }
+
+    // Pied de page
+    const footerY = 272;
+    doc.setDrawColor(214, 206, 190);
+    doc.line(margin, footerY - 6, margin + contentWidth, footerY - 6);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(107, 114, 128);
+    const noticeLines = doc.splitTextToSize(clean(copy.simNotice), contentWidth) as string[];
+    doc.text(noticeLines, margin, footerY);
+
+    doc.save(`recu-don-${resolvedRef.toLowerCase()}.pdf`);
   };
 
   const handleReset = () => {
@@ -797,31 +1049,19 @@ export const DonationModal: React.FC = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {DONATION_METHODS.map((method) => {
                   const isActive = method.id === methodId;
-                  const Icon =
-                    method.kind === 'mobile'
-                      ? Smartphone
-                      : method.kind === 'zelle'
-                        ? Send
-                        : Building2;
                   return (
                     <button
                       key={method.id}
                       type="button"
                       onClick={() => handleSelectMethod(method.id)}
-                      className={`text-left p-3 border transition-colors flex items-center justify-between gap-2 ${
+                      className={`text-left p-3 border transition-colors flex items-center justify-between gap-2.5 ${
                         isActive
                           ? 'border-[#102A43] dark:border-sky-400 bg-[#FAF8F4] dark:bg-[#0D1014]'
                           : 'border-[#E2DDD3] dark:border-[#262C36] hover:border-[#102A43]'
                       }`}
                     >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <Icon
-                          className={`w-4 h-4 shrink-0 ${
-                            isActive
-                              ? 'text-[#102A43] dark:text-sky-300'
-                              : 'text-[#57534E] dark:text-[#9CA3AF]'
-                          }`}
-                        />
+                      <div className="flex items-center gap-3 min-w-0">
+                        <PaymentMethodLogo id={method.id} className="w-9 h-9" />
                         <div className="min-w-0">
                           <p className="text-sm font-bold text-[#141413] dark:text-[#FAF8F4] truncate">
                             {method.label}
@@ -946,14 +1186,17 @@ export const DonationModal: React.FC = () => {
         {/* ÉTAPE 2 : SIMULATION DU CANAL SÉLECTIONNÉ */}
         {step === 'channel' && (
           <form onSubmit={handleConfirmChannel} className="p-6 space-y-5 text-xs">
-            <div className="p-3.5 bg-[#FAF8F4] dark:bg-[#0D1014] border border-[#E2DDD3] dark:border-[#262C36] flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="font-bold text-sm text-[#141413] dark:text-[#FAF8F4]">
-                  {selectedMethod.label} · {selectedMethod.institution}
-                </p>
-                <p className="text-[#57534E] dark:text-[#9CA3AF]">
-                  {frequency === 'monthly' ? copy.monthly : copy.once}
-                </p>
+            <div className="p-3.5 bg-[#FAF8F4] dark:bg-[#0D1014] border border-[#E2DDD3] dark:border-[#262C36] flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <PaymentMethodLogo id={selectedMethod.id} className="w-9 h-9" />
+                <div>
+                  <p className="font-bold text-sm text-[#141413] dark:text-[#FAF8F4]">
+                    {selectedMethod.label} · {selectedMethod.institution}
+                  </p>
+                  <p className="text-[#57534E] dark:text-[#9CA3AF]">
+                    {frequency === 'monthly' ? copy.monthly : copy.once}
+                  </p>
+                </div>
               </div>
               <span className="font-editorial text-2xl font-bold tabular-nums text-[#102A43] dark:text-sky-300">
                 {formattedAmount}
@@ -989,9 +1232,15 @@ export const DonationModal: React.FC = () => {
                     </div>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[#57534E] dark:text-[#9CA3AF]">{copy.merchantCode} :</span>
-                    <span className="font-mono font-semibold">{selectedMethod.routingOrCode}</span>
+                    <span className="text-[#57534E] dark:text-[#9CA3AF]">{copy.beneficiaryLabel} :</span>
+                    <span className="font-semibold">{selectedMethod.accountHolder}</span>
                   </div>
+                  {selectedMethod.routingOrCode && (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[#57534E] dark:text-[#9CA3AF]">{copy.merchantCode} :</span>
+                      <span className="font-mono font-semibold">{selectedMethod.routingOrCode}</span>
+                    </div>
+                  )}
                 </div>
 
                 <label className="space-y-1 block">
@@ -1048,8 +1297,37 @@ export const DonationModal: React.FC = () => {
                   </div>
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[#57534E] dark:text-[#9CA3AF]">{copy.beneficiaryLabel} :</span>
-                    <span className="font-semibold">{settings.magazineName}</span>
+                    <span className="font-semibold">{selectedMethod.accountHolder}</span>
                   </div>
+                  {selectedMethod.address && (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[#57534E] dark:text-[#9CA3AF]">{copy.addressLabel} :</span>
+                      <span className="font-medium">{selectedMethod.address}</span>
+                    </div>
+                  )}
+                  {selectedMethod.phone && (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[#57534E] dark:text-[#9CA3AF]">{copy.phoneLabel} :</span>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono tabular-nums font-medium">{selectedMethod.phone}</span>
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyText('bank-phone', selectedMethod.phone || '')}
+                          className="inline-flex items-center gap-1 px-2 py-1 border border-[#D6CEBE] dark:border-[#2C333F]"
+                        >
+                          {copiedKey === 'bank-phone' ? (
+                            <>
+                              <Check className="w-3 h-3" /> {copy.copiedLabel}
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3 h-3" /> {copy.copyLabel}
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  )}
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[#57534E] dark:text-[#9CA3AF]">{copy.accountNumberLabel} :</span>
                     <div className="flex items-center gap-2">
@@ -1074,10 +1352,6 @@ export const DonationModal: React.FC = () => {
                         )}
                       </button>
                     </div>
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[#57534E] dark:text-[#9CA3AF]">{copy.swiftOrMemoLabel} :</span>
-                    <span className="font-mono">{selectedMethod.routingOrCode}</span>
                   </div>
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[#57534E] dark:text-[#9CA3AF]">{copy.referenceLabel} :</span>
@@ -1128,6 +1402,20 @@ export const DonationModal: React.FC = () => {
               <div className="space-y-4">
                 <div className="p-4 border border-[#E2DDD3] dark:border-[#262C36] space-y-2">
                   <div className="flex items-center justify-between gap-2">
+                    <span className="text-[#57534E] dark:text-[#9CA3AF]">{copy.bankNameLabel} :</span>
+                    <span className="font-semibold">{selectedMethod.institution}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[#57534E] dark:text-[#9CA3AF]">{copy.beneficiaryLabel} :</span>
+                    <span className="font-semibold">{selectedMethod.accountHolder}</span>
+                  </div>
+                  {selectedMethod.address && (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[#57534E] dark:text-[#9CA3AF]">{copy.addressLabel} :</span>
+                      <span className="font-medium">{selectedMethod.address}</span>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between gap-2">
                     <span className="text-[#57534E] dark:text-[#9CA3AF]">{copy.zelleTargetLabel} :</span>
                     <div className="flex items-center gap-2">
                       <span className="font-mono font-bold">{selectedMethod.accountDisplay}</span>
@@ -1149,10 +1437,6 @@ export const DonationModal: React.FC = () => {
                         )}
                       </button>
                     </div>
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[#57534E] dark:text-[#9CA3AF]">{copy.beneficiaryLabel} :</span>
-                    <span className="font-semibold">{settings.magazineName}</span>
                   </div>
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[#57534E] dark:text-[#9CA3AF]">{copy.referenceLabel} :</span>
@@ -1252,8 +1536,18 @@ export const DonationModal: React.FC = () => {
               </div>
               <div className="px-4 py-2.5 flex items-center justify-between gap-4">
                 <dt className="text-[#57534E] dark:text-[#9CA3AF]">{copy.receiptMethod}</dt>
-                <dd className="font-semibold">
-                  {selectedMethod.label} · {selectedMethod.institution}
+                <dd className="font-semibold inline-flex items-center gap-2">
+                  <PaymentMethodLogo id={selectedMethod.id} className="w-5 h-5" />
+                  <span>
+                    {selectedMethod.label} · {selectedMethod.institution}
+                  </span>
+                </dd>
+              </div>
+              <div className="px-4 py-2.5 flex items-center justify-between gap-4">
+                <dt className="text-[#57534E] dark:text-[#9CA3AF]">{copy.beneficiaryLabel}</dt>
+                <dd className="font-medium">
+                  {selectedMethod.accountHolder}
+                  {selectedMethod.address ? ` · ${selectedMethod.address}` : ''}
                 </dd>
               </div>
               <div className="px-4 py-2.5 flex items-center justify-between gap-4">
