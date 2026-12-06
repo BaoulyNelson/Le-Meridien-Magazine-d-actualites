@@ -175,6 +175,16 @@ CELERY_TIMEZONE = "Europe/Paris"
 CORS_ALLOWED_ORIGINS = get_env_list("CORS_ALLOWED_ORIGINS", "http://localhost:3000")
 CORS_ALLOW_CREDENTIALS = True
 CSRF_TRUSTED_ORIGINS = get_env_list("CSRF_TRUSTED_ORIGINS", "http://localhost:3000")
+if DEBUG:
+    CSRF_TRUSTED_ORIGINS = list(
+        dict.fromkeys(
+            [
+                *CSRF_TRUSTED_ORIGINS,
+                "http://localhost:3001",
+                "http://127.0.0.1:3001",
+            ]
+        )
+    )
 CSRF_COOKIE_HTTPONLY = False  # Doit être lisible par le client SPA pour l'en-tête X-CSRFToken
 CSRF_COOKIE_SAMESITE = os.environ.get("JWT_COOKIE_SAMESITE", "Lax")
 CSRF_COOKIE_SECURE = os.environ.get("JWT_COOKIE_SECURE", "False").lower() == "true"
